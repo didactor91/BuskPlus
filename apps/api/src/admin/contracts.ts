@@ -243,3 +243,37 @@ export function parseBody<T extends z.ZodType>(schema: T, body: unknown): z.outp
   }
   return parsed.data;
 }
+
+// --- admin list endpoints (T-210) -------------------------------------------------
+
+/** Paged result shared by every admin GET list endpoint. */
+export interface Paged<T> {
+  readonly items: readonly T[];
+  readonly total: number;
+}
+
+/**
+ * Query contract of the admin list endpoints (T-210): optional text filter,
+ * page size (1–200) and offset. Query params arrive as strings, so numeric
+ * fields use `z.coerce`.
+ */
+export const listQuerySchema = z.object({
+  q: z.string().trim().max(200).default(''),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type ListQuery = z.infer<typeof listQuerySchema>;
+
+/** Validates a request query, answering 400 `VALIDATION_ERROR` with every issue. */
+export function parseListQuery(raw: unknown): ListQuery {
+  const parsed = listQuerySchema.safeParse(raw ?? {});
+  if (!parsed.success) {
+    throw new AppError({
+      code: 'VALIDATION_ERROR',
+      status: 400,
+      title: 'Bad Request',
+      detail: formatIssues(parsed.error.issues),
+    });
+  }
+  return parsed.data;
+}

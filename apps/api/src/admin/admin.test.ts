@@ -334,6 +334,90 @@ describe('POST/PATCH/DELETE /facilities (admin, with docks)', () => {
 
 // --- audit diff jsonb (writeAudit quirk fixed) ------------------------------------
 
+// --- T-210 · admin GET list endpoints (/api/v1/admin/*, admin only) ---------------
+
+interface PagedBody {
+  readonly items: readonly Record<string, unknown>[];
+  readonly total: number;
+}
+
+async function listBody(url: string): Promise<PagedBody> {
+  const response = await get(url, adminCookie);
+  expect(response.statusCode, url).toBe(200);
+  return response.json() as PagedBody;
+}
+
+describe('GET /api/v1/admin/* (list endpoints, T-210)', () => {
+  it('lists clients with the paged shape, text filter and pagination', async () => {
+    await createClient('List Client Uno');
+    await createClient('List Client Dos');
+
+    const body = await listBody('/api/v1/admin/clients?q=List%20Client&limit=1&offset=0');
+    expect(body.items.length).toBe(1);
+    expect(body.total).toBeGreaterThanOrEqual(2);
+    expect(body.items[0]).toMatchObject({ name: expect.stringContaining('List Client') });
+    expect(Object.keys(body.items[0] ?? {}).sort()).toEqual(['createdAt', 'id', 'name']);
+
+    const second = await listBody('/api/v1/admin/clients?q=List%20Client&limit=1&offset=1');
+    expect(second.items[0]).toMatchObject({ name: expect.stringContaining('List Client') });
+    expect(second.items[0]).not.toMatchObject(body.items[0] ?? {});
+  });
+
+  it('lists trucks with the truck DTO shape', async () => {
+    const created = await post('/api/v1/trucks', adminCookie, { plate: '2100-LST', alias: 'List Truck' });
+    expect(created.statusCode).toBe(201);
+
+    const body = await listBody('/api/v1/admin/trucks?q=2100-LST');
+    expect(body.total).toBeGreaterThanOrEqual(1);
+    expect(body.items[0]).toMatchObject({ plate: '2100-LST', alias: 'List Truck', active: true });
+    expect(Object.keys(body.items[0] ?? {}).sort()).toEqual(['active', 'alias', 'id', 'plate']);
+  });
+
+  it('lists stores and facilities with the paged shape', async () => {
+    const clientId = await createClient('Admin List Client');
+    const store = await post('/api/v1/stores', adminCookie, {
+      clientId,
+      shopCode: '77',
+      name: 'Admin List Store',
+      city: 'Girona',
+    });
+    expect(store.statusCode).toBe(201);
+    const facility = await post('/api/v1/facilities', adminCookie, {
+      clientId,
+      name: 'Admin List Facility',
+      entry: 1,
+      docks: ALL_DOCKS,
+    });
+    expect(facility.statusCode).toBe(201);
+
+    const stores = await listBody('/api/v1/admin/stores?q=Admin%20List%20Store');
+    expect(stores.items[0]).toMatchObject({ clientId, shopCode: '77', name: 'Admin List Store', city: 'Girona' });
+
+    const facilities = await listBody('/api/v1/admin/facilities?q=Admin%20List%20Facility');
+    expect(facilities.items[0]).toMatchObject({ clientId, name: 'Admin List Facility', entry: 1 });
+    expect((facilities.items[0] ?? {})['docks']).toEqual(ALL_DOCKS);
+  });
+
+  it('rejects invalid limit and offset with 400 VALIDATION_ERROR', async () => {
+    for (const query of ['limit=0', 'limit=201', 'offset=-1', 'limit=nope']) {
+      const response = await get(`/api/v1/admin/clients?${query}`, adminCookie);
+      expect(response.statusCode, query).toBe(400);
+      expect(response.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+    }
+  });
+
+  it('answers drivers, employees and anonymous callers with 403/401', async () => {
+    for (const cookie of [driverCookie, employeeCookie]) {
+      const denied = await get('/api/v1/admin/clients', cookie);
+      expect(denied.statusCode).toBe(403);
+      expect(denied.json()).toMatchObject({ code: 'FORBIDDEN' });
+    }
+    const anonymous = await get('/api/v1/admin/clients', '');
+    expect(anonymous.statusCode).toBe(401);
+    expect(anonymous.json()).toMatchObject({ code: 'UNAUTHENTICATED' });
+  });
+});
+
 describe('audit_log diff column', () => {
   it('stores diffs as proper jsonb objects, not double-encoded strings', async () => {
     const clientId = await createClient('Jsonb Client');
