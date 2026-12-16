@@ -39,7 +39,8 @@ function selectedTabLabel(app: BpApp): string | null {
 async function mountView(app: BpApp, tag: string): Promise<void> {
   const outlet = app.querySelector('.bp-outlet');
   if (!outlet) throw new Error('missing outlet');
-  for (let i = 0; i < 20; i += 1) {
+  const deadline = Date.now() + 2000;
+  while (Date.now() < deadline) {
     if (outlet.querySelector(tag)) return;
     await settled();
   }
