@@ -426,4 +426,64 @@ describe('driver context and trucks (TDD §8)', () => {
     const anon = await app.inject({ method: 'GET', url: '/api/v1/trucks' });
     expect(anon.statusCode).toBe(401);
   });
+
+  it('labels an aliased-empty and an alias-less truck with the bare plate', async () => {
+    const bare = first(
+      await h.sql<{ id: string }[]>`INSERT INTO trucks (plate, alias) VALUES ('7777BRE', NULL) RETURNING id`,
+    );
+    const empty = first(
+      await h.sql<{ id: string }[]>`INSERT INTO trucks (plate, alias) VALUES ('8888BRE', '') RETURNING id`,
+    );
+    const app = makeAuthApp(h);
+    const login = await callLogin(app, { email: 'dora@example.com', password: 'pw-dora' });
+
+    const trucks = await app.inject({
+      method: 'GET',
+      url: '/api/v1/trucks',
+      headers: { cookie: sessionCookieHeader(login) },
+    });
+    expect(trucks.statusCode).toBe(200);
+    expect(trucks.json().trucks).toEqual(
+      expect.arrayContaining([
+        { id: bare.id, label: '7777BRE' },
+        { id: empty.id, label: '8888BRE' },
+      ]),
+    );
+  });
+});
+
+describe('login without a user-agent (audit + session store the null)', () => {
+  it('records a null user_agent in the session and the login audit row', async () => {
+    const userId = await seedUser(h.sql, h.config, {
+      email: 'noagent@example.com',
+      password: 'pw-noagent',
+      role: 'driver',
+      name: 'No Agent',
+    });
+    const app = makeAuthApp(h);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      headers: {
+        'content-type': 'application/json',
+        'x-csrf-token': 'test-csrf',
+        // light-my-request sends a default agent; drop it to exercise the missing header
+        'user-agent': undefined as unknown as string,
+      },
+      payload: { email: 'noagent@example.com', password: 'pw-noagent' },
+    });
+    expect(response.statusCode).toBe(200);
+
+    const session = first(
+      await h.sql<{ user_agent: string | null }[]>`SELECT user_agent FROM sessions WHERE user_id = ${userId}`,
+    );
+    expect(session.user_agent).toBeNull();
+
+    const audit = first(
+      await h.sql<{ diff: Record<string, unknown> }[]>`SELECT diff FROM audit_log
+        WHERE actor_id = ${userId} AND action = 'auth.login'`,
+    );
+    expect(audit.diff).toMatchObject({ user_agent: null });
+  });
 });

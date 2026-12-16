@@ -368,3 +368,52 @@ describe('POST /api/v1/sync — authorization and validation per op', () => {
     expect(closed[0]?.status).toBe('applied');
   });
 });
+
+describe('POST /api/v1/sync — content-based replay fallback (ADR-007)', () => {
+  it('duplicates a create replay with identical content even without the ledger row', async () => {
+    const trip = makeTripPayload(truckA, { kmStart: 51_000, stops: [makeStop(storeA1)] });
+
+    const firstRun = expectResults(await sync(driverACookie, [createMutation(trip.id, trip)]));
+    expect(firstRun[0]?.status).toBe('applied');
+
+    // Same content, a NEW mutation id (as if the batch had been applied via REST,
+    // leaving no ledger row): the equal content still proves "already applied".
+    const replay = expectResults(await sync(driverACookie, [createMutation(trip.id, trip)]));
+    expect(replay[0]).toMatchObject({ status: 'duplicate', version: 1 });
+
+    const cleanup = expectResults(await sync(driverACookie, [closeMutation(trip.id, 51_100)]));
+    expect(cleanup[0]?.status).toBe('applied');
+  });
+
+  it('conflicts when a replayed create carries a different clientId', async () => {
+    const trip = makeTripPayload(truckA, { kmStart: 52_000, stops: [makeStop(storeA1)] });
+
+    const firstRun = expectResults(await sync(driverACookie, [createMutation(trip.id, trip)]));
+    expect(firstRun[0]?.status).toBe('applied');
+
+    const foreign = expectResults(await sync(driverACookie, [
+      createMutation(trip.id, { ...trip, clientId: crypto.randomUUID() }),
+    ]));
+    expect(foreign[0]).toMatchObject({ status: 'conflict', code: 'TRIP_EXISTS' });
+
+    const cleanup = expectResults(await sync(driverACookie, [closeMutation(trip.id, 52_100)]));
+    expect(cleanup[0]?.status).toBe('applied');
+  });
+
+  it('duplicates an update replay whose version-1 content already matches the stored trip', async () => {
+    const trip = makeTripPayload(truckA, { kmStart: 53_000 });
+    expect(expectResults(await sync(driverACookie, [createMutation(trip.id, trip)]))[0]?.status).toBe('applied');
+
+    const patch = { kmStart: 53_500 };
+    const firstRun = expectResults(await sync(driverACookie, [updateMutation(trip.id, 1, patch)]));
+    expect(firstRun[0]).toMatchObject({ status: 'applied', version: 2 });
+
+    // Replay the same change with the pre-update version: the stored content
+    // already equals the patch target, so this is a duplicate, not a conflict.
+    const replay = expectResults(await sync(driverACookie, [updateMutation(trip.id, 1, patch)]));
+    expect(replay[0]).toMatchObject({ status: 'duplicate', version: 2 });
+
+    const cleanup = expectResults(await sync(driverACookie, [closeMutation(trip.id, 53_600)]));
+    expect(cleanup[0]?.status).toBe('applied');
+  });
+});

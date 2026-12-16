@@ -198,6 +198,10 @@ export async function updateTemplate(sql: Sql, templateId: string, patch: PatchT
       return null;
     }
 
+    if (patch.truckId !== null && patch.truckId !== undefined) {
+      await validateTruckExists(tx, patch.truckId);
+    }
+
     await tx`UPDATE plan_templates SET
         truck_id = ${'truckId' in patch ? (patch.truckId ?? null) : template.truck_id},
         name = ${patch.name ?? template.name},
@@ -205,9 +209,6 @@ export async function updateTemplate(sql: Sql, templateId: string, patch: PatchT
       WHERE id = ${templateId}`;
 
     if (patch.trips !== undefined) {
-      if (patch.truckId !== null && patch.truckId !== undefined) {
-        await validateTruckExists(tx, patch.truckId);
-      }
       await tx`DELETE FROM plan_trips WHERE template_id = ${templateId}`;
       await insertTemplateChildren(tx, templateId, template.client_id, patch.trips);
     }

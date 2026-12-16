@@ -322,6 +322,13 @@ describe('POST /api/v1/trips (TDD §8)', () => {
     const badUuid = await post('/api/v1/trips', driverACookie, { ...makeTripPayload(truckA), id: 'not-a-uuid-v7' });
     expect(badUuid.statusCode).toBe(400);
     expect(badUuid.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+
+    const duplicateType = await post('/api/v1/trips', driverACookie, makeTripPayload(truckA, {
+      stops: [makeStop(storeA1, { types: ['S', 'S'] })],
+    }));
+    expect(duplicateType.statusCode).toBe(400);
+    expect(duplicateType.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(String((duplicateType.json() as Record<string, unknown>)['detail'])).toContain('duplicate load type');
   });
 
   it('rejects an explicit clientId the driver does not belong to', async () => {
@@ -565,5 +572,52 @@ describe('GET /api/v1/trips?from&to&driver (TDD §8)', () => {
 
     const badRange = await get('/api/v1/trips?from=yesterday', adminCookie);
     expect(badRange.statusCode).toBe(400);
+  });
+
+  it('rejects a malformed driver filter and a malformed to date with 400', async () => {
+    const badDriver = await get('/api/v1/trips?driver=not-a-uuid', adminCookie);
+    expect(badDriver.statusCode).toBe(400);
+    expect(badDriver.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+
+    const badTo = await get('/api/v1/trips?to=not-a-date', adminCookie);
+    expect(badTo.statusCode).toBe(400);
+    expect(badTo.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('clears shift and loadLabel with an explicit null in the patch', async () => {
+    const opened = await post('/api/v1/trips', driverACookie, makeTripPayload(truckA, {
+      shift: 'M',
+      loadLabel: 'Ruta 12',
+    }));
+    expect(opened.statusCode).toBe(201);
+    const tripId = tripIdOf(opened);
+
+    try {
+      const cleared = await patch(`/api/v1/trips/${tripId}`, driverACookie, {
+        version: 1,
+        shift: null,
+        loadLabel: null,
+      });
+      expect(cleared.statusCode).toBe(200);
+      expect(cleared.json()).toMatchObject({ shift: null, loadLabel: null, version: 2 });
+    } finally {
+      await post(`/api/v1/trips/${tripId}/close`, driverACookie, { kmEnd: 121_200 });
+    }
+  });
+
+  it('lists a stopless trip with an empty stops array', async () => {
+    const opened = await post('/api/v1/trips', driverACookie, makeTripPayload(truckA)); // default stops: []
+    expect(opened.statusCode).toBe(201);
+    const tripId = tripIdOf(opened);
+    expect((opened.json() as Record<string, unknown>)['stops']).toEqual([]);
+
+    try {
+      const listed = expectArray(await get('/api/v1/trips', driverACookie));
+      const trip = listed.find((row) => row['id'] === tripId);
+      expect(trip).toBeDefined();
+      expect((trip ?? {})['stops']).toEqual([]);
+    } finally {
+      await post(`/api/v1/trips/${tripId}/close`, driverACookie, { kmEnd: 121_300 });
+    }
   });
 });

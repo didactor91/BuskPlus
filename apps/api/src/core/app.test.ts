@@ -71,6 +71,21 @@ describe('GET /readyz (readiness, TDD §11)', () => {
     expect(body.code).toBe('NOT_READY');
     expect(body.checks).toMatchObject({ db: { status: 'unavailable' } });
   });
+
+  it('stringifies a non-Error failure of a check', async () => {
+    const app = makeApp();
+    app.readiness.register('db', () => {
+      throw 'connection refused'; // legacy throw of a plain value
+    });
+
+    const response = await app.inject({ method: 'GET', url: '/readyz' });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toMatchObject({
+      code: 'NOT_READY',
+      checks: { db: { status: 'unavailable', error: 'connection refused' } },
+    });
+  });
 });
 
 describe('single error handler → application/problem+json (TDD §6, §8)', () => {
@@ -128,6 +143,23 @@ describe('single error handler → application/problem+json (TDD §6, §8)', () 
     expect(body.detail).toBeUndefined();
     expect(body.stack).toBeUndefined();
   });
+
+  it('answers an opaque 500 when the problem document itself fails validation (e.g. empty code)', async () => {
+    const app = makeApp();
+    app.get('/empty-code', async () => {
+      throw new AppError({ code: '', status: 418, title: 'Teapot' });
+    });
+
+    const response = await app.inject({ method: 'GET', url: '/empty-code' });
+
+    expect(response.statusCode).toBe(500);
+    expect(response.json()).toMatchObject({
+      type: 'about:blank',
+      status: 500,
+      title: 'Internal Server Error',
+      code: 'INTERNAL_ERROR',
+    });
+  });
 });
 
 describe('baseline security headers (TDD §9)', () => {
@@ -143,6 +175,15 @@ describe('baseline security headers (TDD §9)', () => {
     expect(csp).toContain("default-src 'none'");
     expect(csp).not.toContain('unsafe-inline');
     expect(csp).toContain("frame-ancestors 'none'");
+  });
+
+  it('works without an injected logger (builds its own from the config)', async () => {
+    const app = buildApp(env); // no options at all
+
+    const response = await app.inject({ method: 'GET', url: '/healthz' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ status: 'ok' });
   });
 });
 
