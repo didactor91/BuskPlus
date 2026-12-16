@@ -111,12 +111,6 @@ export class BpTripEditor extends BaseElement {
     return TAG;
   }
 
-  constructor() {
-    super();
-    const style = document.createElement('style');
-    style.textContent = STYLE;
-    this.append(style);
-  }
 
   #clearExceptStyle(): void {
     for (const node of [...this.childNodes]) {
@@ -144,6 +138,11 @@ export class BpTripEditor extends BaseElement {
   }
 
   override render(): void {
+    if (!this.querySelector(':scope > style')) {
+      const style = document.createElement('style');
+      style.textContent = STYLE;
+      this.append(style);
+    }
     const trip = this.#trip;
     if (trip === null) {
       if (this.#built) {
