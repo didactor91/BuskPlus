@@ -2,27 +2,23 @@
  * T-027 · TDD §5.3 / RFC §4.2 offline (PWA, T-025): el service worker
  * precachea el shell y la pestaña sigue funcionando sin red.
  *
- * KNOWN APP BUG (reported to parent, not fixed here):
- * apps/web/src/sw/sw-core.ts `handleFetch` — the network-first fallback for
- * navigations only consults RUNTIME_NAME; the shell document precached in
- * PRECACHE_NAME at install (sw.ts) is never matched. So an offline reload
- * right after the first online load returns 503 (offlineResponse) instead
- * of the cached shell. The "first session" test below stays red until the
- * fallback also checks the precache. The "warm session" test documents the
- * path that already works (a controlled online load stores the navigation
- * response in the runtime cache).
+ * Offline fallback (fixed in 405d74a): the network-first handler now checks the
+ * runtime cache and then the precached shell (`PRECACHE_NAME`) installed by
+ * the service worker, so an offline reload works both in a warm session and
+ * right after the first online load.
  */
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { visibleStoreCard } from './helpers.js';
 
-const waitSwController = (page: import('@playwright/test').Page): Promise<void> =>
+const waitSwController = (page: Page): Promise<void> =>
   page
     .waitForFunction(() => navigator.serviceWorker?.controller !== null, undefined, {
       timeout: 20_000,
     })
     .then(() => undefined);
 
-const assertShellWorks = async (page: import('@playwright/test').Page): Promise<void> => {
+const assertShellWorks = async (page: Page): Promise<void> => {
   await expect(page.getByRole('heading', { name: 'BuskPlu' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tiendas', exact: true })).toBeVisible();
   // La pestaña funciona offline: el buscador filtra el catálogo estático.
