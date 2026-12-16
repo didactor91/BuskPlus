@@ -1,0 +1,1909 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tiendas demo</title>
+<meta name="color-scheme" content="light dark">
+<meta name="format-detection" content="telephone=no, address=no, email=no, date=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BuskPlu">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0a09" media="(prefers-color-scheme: dark)">
+<style>
+/* ===== Tokens ===== */
+:root {
+  color-scheme: light dark;
+  --bg: #fafaf9; --surface: #fff; --text: #1c1917; --muted: #5f5953; --line: #e7e5e4;
+  --accent: #facc15; --accent-text: #854d0e; --accent-soft: #fef08a; --on-accent: #1c1917;
+  --ring: rgb(250 204 21 / .4);
+  --danger: #b91c1c; --cold: #3b82f6; --ok: #15803d;
+  --r-s: 10px; --r-m: 12px; --r-l: 14px;
+  --gl: max(16px, env(safe-area-inset-left)); --gr: max(16px, env(safe-area-inset-right));
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0c0a09; --surface: #171412; --text: #f5f5f4; --muted: #a8a29e; --line: #292524;
+    --accent: #fde047; --accent-text: #fde047; --accent-soft: rgb(253 224 71 / .15);
+    --ring: rgb(253 224 71 / .3); --danger: #f87171;
+  }
+}
+
+/* ===== Base ===== */
+*, ::before, ::after { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+button, a { touch-action: manipulation; }
+button { font: inherit; color: inherit; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.icon { width: 1.1em; height: 1.1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ===== Componentes compartidos ===== */
+.field { width: 100%; height: 50px; padding: 0 16px; font: inherit; font-size: 1rem; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); outline: none; appearance: none; transition: border-color .15s, box-shadow .15s; }
+.field::placeholder { color: var(--muted); }
+.field:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--ring); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; color: inherit; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-m); background: transparent; font-size: .92rem; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background .15s, filter .15s; }
+.btn:active { filter: brightness(.92); }
+.btn:disabled { opacity: .55; cursor: default; filter: none; }
+.btn-accent, .btn.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn-danger { border-style: dashed; border-color: var(--danger); color: var(--danger); }
+.btn-danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }
+.muted { color: var(--muted); font-size: .85rem; }
+
+/* ===== Layout ===== */
+.wrap { max-width: 720px; margin-inline: auto; padding: 0 var(--gr) calc(32px + env(safe-area-inset-bottom)) var(--gl); }
+header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: calc(12px + env(safe-area-inset-top)) 0 8px; }
+body[data-mode=route] header, body[data-mode=plan] header, body[data-mode=lib] header { position: static; }   /* cabeceras largas no se quedan pegadas */
+h1 { margin-bottom: 12px; font-size: 1.15rem; font-weight: 650; letter-spacing: -.01em; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 4px; margin-bottom: 16px; background: var(--line); border-radius: var(--r-m); }
+.tab { flex: 1 0 auto; min-height: 44px; padding: 0 12px; white-space: nowrap; border: 0; border-radius: var(--r-s); background: none; color: var(--muted); font-weight: 600; font-size: clamp(.8rem, 3.5vw, .92rem); }
+.tab[aria-selected=true] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+#count { margin: 6px 0 0 4px; }
+
+/* ===== Buscador ===== */
+.search { position: relative; }
+.search .field { padding-inline: 42px 48px; }
+.field::-webkit-search-cancel-button { display: none; }
+.lens { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.clear { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); }
+
+/* ===== Mi Ruta (cabecera) ===== */
+.route-pane, .stack { display: grid; gap: 10px; }
+.stack { margin-top: 8px; gap: 8px; }
+.row { display: flex; gap: 8px; }
+.row .field { flex: 1; min-width: 0; }
+#r-btn { height: 50px; padding: 0 20px; font-size: 1rem; }
+.summary { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 12px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--r-l); font-size: .9rem; color: var(--accent-text); }
+.summary b { font-weight: 750; }
+.summary span { font-weight: 650; color: var(--text); }
+.settings summary { min-height: 44px; display: flex; align-items: center; padding: 0 2px; color: var(--muted); font-size: .84rem; font-weight: 600; cursor: pointer; }
+textarea.field { height: 84px; padding: 12px 16px; font-size: 1rem; resize: none; } /* ≥16px: iOS hace zoom al enfocar si es menor */
+.char { text-align: right; }
+
+/* ===== Herramientas de vista ===== */
+.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 10px; }
+.switch, .pager { display: inline-flex; align-items: center; gap: 4px; }
+.switch { padding: 3px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); }
+.switch button { min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: none; color: var(--muted); font-size: .82rem; font-weight: 600; }
+.switch .is-on { background: var(--accent); color: var(--on-accent); }
+.pager button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); font-size: 1.25rem; }
+.pager button:disabled { opacity: .3; }
+#pos { min-width: 48px; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+/* ===== Lista y tarjetas ===== */
+#list, .lib-list { list-style: none; padding: 0; display: grid; gap: 10px; }
+.card { display: flex; flex-direction: column; gap: 8px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; transition: opacity .2s; }
+.top { display: flex; align-items: center; gap: 12px; }
+.id { display: grid; place-items: center; flex: none; min-width: 48px; height: 48px; padding: 0 6px; font: 750 1.15rem var(--mono); color: var(--accent-text); background: var(--accent-soft); border-radius: var(--r-m); }
+.name { flex: 1; min-width: 0; font-size: 1.15rem; font-weight: 650; line-height: 1.25; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.addr { overflow-wrap: anywhere; }
+.city { color: var(--muted); font-size: .92rem; }
+.hours { display: flex; gap: 8px; font-size: .92rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hours .icon { width: 15px; height: 15px; margin-top: .2em; }
+.hours span { white-space: pre-line; }
+.meta { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; font-size: .85rem; color: var(--muted); }
+.wifi::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: currentColor; opacity: .5; }
+.wifi.on { color: var(--accent-text); }
+.wifi.on::before { opacity: 1; }
+.coords { min-height: 44px; padding: 0 0 0 8px; border: 0; background: none; color: inherit; font: .8rem var(--mono); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.actions .btn { flex: 1 1 132px; min-height: 46px; }
+.actions .btn.grow { flex: 1 1 auto; min-width: 0; }
+
+/* Ficha de parada: el ID manda */
+.stop { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "id head" "info info" "actions actions"; gap: 12px 14px; align-items: center; align-content: start; }
+.stop > .id { grid-area: id; min-width: 64px; height: 64px; padding: 0 8px; font: 800 1.9rem var(--mono); letter-spacing: -.03em; border-radius: var(--r-l); }
+.stop > .head { grid-area: head; min-width: 0; }
+.stop > .info { grid-area: info; display: grid; gap: 6px; }
+.stop > .actions { grid-area: actions; margin-top: 0; }
+.stop > .card-route { grid-area: route; display: none; gap: 10px; }
+.stop > .more { grid-area: more; display: none; min-height: 44px; border: 0; background: none; color: var(--muted); font-size: .85rem; font-weight: 650; text-align: center; }
+.rmbtn { display: none; }
+body[data-mode=route] .stop { grid-template-columns: auto 1fr auto; grid-template-areas: "id head act" "route route route" "more more more"; }
+body[data-mode=route] .stop.show-info { grid-template-areas: "id head act" "route route route" "more more more" "info info info"; }
+body[data-mode=route] .stop > .id { min-width: 76px; height: 76px; font-size: 2.2rem; }
+body[data-mode=route] .stop > .card-route { display: grid; }
+body[data-mode=route] .stop > .more { display: block; }
+body[data-mode=route] .stop:not(.show-info) > .info { display: none; }
+body[data-mode=route] .stop > .actions { grid-area: act; flex-direction: column; flex-wrap: nowrap; gap: 6px; align-self: start; }
+body[data-mode=route] .stop > .actions .btn { flex: none; width: 46px; padding: 0; }
+body[data-mode=route] .stop > .actions .btn span { display: none; }
+body[data-mode=route] .rmbtn { display: inline-flex; justify-self: start; margin-top: 4px; }
+body[data-mode=route] .stop.is-done > .id { background: var(--ok); color: #fff; }
+body[data-mode=route] .stop.is-done > :not(.id) { opacity: .6; }
+
+/* Tipo: rejilla 4×2 con objetivos grandes */
+.types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.chip { gap: 6px; min-height: 50px; padding: 4px; border-radius: var(--r-m); background: var(--bg); color: var(--muted); font-size: 1.05rem; font-weight: 750; }
+.chip .ci { font-size: 1.2rem; line-height: 1; }
+.chip.cold.is-on { background: var(--cold); border-color: var(--cold); color: #fff; }
+
+/* Carros: − / valor / +, y «Marcar hecha» al lado */
+.route-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.stepper { display: flex; flex: 1 1 158px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--bg); overflow: hidden; }
+.sb { width: 48px; border: 0; background: none; font-size: 1.7rem; font-weight: 600; line-height: 1; }
+.sb:active { background: var(--line); }
+.sb:disabled { opacity: .3; cursor: default; }
+.sb.plus { background: var(--accent); color: var(--on-accent); }
+.sb.plus:active { background: var(--accent); filter: brightness(.92); }
+.sval { display: grid; flex: 1; place-items: center; align-content: center; min-width: 60px; padding: 4px 0; }
+.sval small { font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); line-height: 1; }
+.car { width: 100%; height: 30px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text); text-align: center; font: 800 1.5rem var(--mono); outline: none; appearance: none; }
+.car:focus { box-shadow: inset 0 -3px 0 var(--accent); }
+.car::placeholder { color: var(--muted); opacity: .5; }
+.done { flex: 1 1 132px; min-height: 52px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-size: 1rem; font-weight: 750; }
+.done.is-on { background: var(--ok); border-color: var(--ok); color: #fff; }
+
+/* Vista «tienda a tienda» */
+#list[data-view=slider] { display: flex; gap: 12px; max-width: 640px; margin-inline: auto; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+#list[data-view=slider]::-webkit-scrollbar { display: none; }
+#list[data-view=slider] > .card { flex: 0 0 100%; padding: 18px; border-color: var(--accent); scroll-snap-align: center; }
+body[data-mode=route] #list[data-view=slider] .stop > .id { min-width: 84px; height: 84px; font-size: 2.5rem; }
+#list[data-view=slider] .name { font-size: 1.25rem; }
+#list[data-view=slider] .addr { font-size: 1rem; }
+#list[data-view=slider] .actions .btn { min-height: 50px; }
+
+/* Tira de paradas: los IDs, siempre a mano */
+.stops { position: sticky; top: 0; z-index: 1; display: flex; gap: 6px; padding: calc(6px + env(safe-area-inset-top)) 0 8px; margin-bottom: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; background: var(--bg); }
+.stops::-webkit-scrollbar { display: none; }
+.sid { flex: none; display: grid; place-items: center; min-width: 54px; padding: 5px 8px 4px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); line-height: 1.1; }
+.sid b { font: 800 1.2rem var(--mono); }
+.sid small { font-size: .72rem; font-weight: 700; letter-spacing: .04em; color: var(--muted); }
+.sid.is-done { background: var(--ok); border-color: var(--ok); color: #fff; }
+.sid.is-done small { color: inherit; opacity: .8; }
+.sid.is-cur { border-color: var(--accent-text); box-shadow: 0 0 0 2px var(--accent); }
+
+body[data-mode=route] #count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Km y tipos de viaje */
+.km { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); }
+.km span { font-size: .72rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.kmin { width: 160px; height: 46px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--bg); color: var(--text); text-align: right; font: 800 1.35rem var(--mono); outline: none; appearance: none; }
+.kmin:focus { box-shadow: inset 0 -3px 0 var(--accent); }
+.kmin::placeholder { color: var(--muted); opacity: .45; }
+.km-info { margin: 0 4px; font-size: .92rem; font-weight: 650; color: var(--accent-text); }
+.km-info.bad { color: var(--danger); }
+.pill { justify-self: start; margin: 0; padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: .85rem; font-weight: 700; }
+.seg { display: flex; gap: 6px; }
+.seg label { position: relative; flex: 1 1 0; min-width: 0; }
+.seg input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.seg span { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); font-size: .92rem; font-weight: 650; white-space: nowrap; }
+.seg input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.kindpick { display: flex; gap: 6px; }
+.kindpick .btn { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+.trip.new[aria-expanded=true] { border-style: solid; color: var(--text); }
+.finish-bar { display: grid; gap: 8px; }
+
+/* Zonas seguras y márgenes */
+.route-pane, .stack, .libpanel, #lib-view { grid-template-columns: minmax(0, 1fr); }   /* una tira con scroll no debe ensanchar la columna */
+.trips, .stops { margin-inline: calc(-1 * var(--gl)) calc(-1 * var(--gr)); padding-inline: var(--gl) var(--gr); scroll-padding-inline: var(--gl) var(--gr); }
+.hint { margin: -2px 2px 0; font-size: .8rem; }
+.settings summary { list-style: none; gap: 8px; }
+.settings summary::-webkit-details-marker { display: none; }
+.settings summary::before { content: "▸"; display: inline-block; width: 1em; color: var(--muted); transition: transform .15s; }
+.settings[open] > summary::before { transform: rotate(90deg); }
+.filebtn { position: relative; overflow: hidden; }
+.filebtn input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; font-size: 16px; }
+.toast { pointer-events: none; position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 20; width: max-content; max-width: min(calc(100% - var(--gl) - var(--gr)), 420px); padding: 12px 16px; border-radius: var(--r-l); background: var(--text); color: var(--bg); font-size: .92rem; font-weight: 600; text-align: center; box-shadow: 0 8px 24px rgb(0 0 0 / .25); transform: translateX(-50%); }
+
+/* Guardadas */
+#lib-view { display: grid; gap: 10px; }
+.libpanel { display: grid; gap: 10px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.sec { margin: 8px 4px 0; font-size: .78rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.lib-kind { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: var(--r-m); background: var(--accent-soft); font-size: 1.4rem; }
+.top .grow { flex: 1; min-width: 0; }
+label.btn { cursor: pointer; }
+
+.state { padding: 48px 8px; text-align: center; color: var(--muted); }
+
+/* ===== Viajes ===== */
+.trips { display: flex; gap: 6px; padding: 2px 0 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.trips::-webkit-scrollbar { display: none; }
+.trip { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); font-size: .9rem; font-weight: 650; white-space: nowrap; }
+.trip small { color: var(--muted); font-size: .78rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.trip.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.trip.is-on small { color: inherit; opacity: .75; }
+.trip.is-done:not(.is-on) { opacity: .6; }
+.trip.new { border-style: dashed; background: none; color: var(--muted); }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .95rem; font-weight: 600; }
+.check input { width: 22px; height: 22px; accent-color: var(--accent); }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn-row .btn { flex: 1 1 132px; }
+.finish-bar { margin-top: 16px; }
+.finish { width: 100%; min-height: 52px; font-size: 1rem; background: var(--surface); }
+.finish.is-ready { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.add { min-width: 0; }
+.add span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+body[data-mode=route] .add { display: none; }
+
+/* ===== Plan semanal ===== */
+.days .trip { flex: 1 0 auto; justify-content: center; gap: 4px; padding: 0 8px; }
+#plan-shift { justify-self: start; }
+#plan-shift button { min-height: 40px; padding: 0 16px; }
+.plan-list { list-style: none; padding: 0; display: grid; gap: 10px; }
+.pstops { font: 650 1.02rem/1.5 var(--mono); overflow-wrap: anywhere; }
+.ptrip .actions { flex-wrap: nowrap; }
+.ptrip .actions .grow { flex: 1 1 auto; min-width: 0; }
+.actions .btn.sq { flex: 0 0 46px; padding: 0; }
+.actions .btn.sq[data-pact=del] { color: var(--danger); }
+.btn-ghost { width: 100%; min-height: 48px; border-style: dashed; color: var(--muted); }
+.big { min-height: 52px; font-size: 1rem; }
+
+/* ===== Diálogo nativo ===== */
+dialog { width: calc(100% - var(--gl) - var(--gr)); max-width: 380px; max-height: calc(100% - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto; margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 10px 25px rgb(0 0 0 / .15); }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+.dlg { display: grid; gap: 14px; padding: 22px; }
+dialog h2 { font-size: 1.15rem; }
+dialog p { color: var(--muted); font-size: .95rem; }
+dialog strong { color: var(--text); font-weight: 650; }
+.dialog-actions { display: flex; gap: 8px; }
+.dialog-actions .btn { flex: 1; }
+
+/* ===== Escritorio ===== */
+@media (min-width: 720px) {
+  .wrap { max-width: 960px; }
+  header { padding-top: calc(28px + env(safe-area-inset-top)); }
+  h1 { font-size: 1.5rem; }
+  #list:not([data-view=slider]), .plan-list { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .card { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ===== Carga ===== */
+body[data-mode=load] header { position: static; }
+#load-view { display: grid; gap: 12px; }
+#load-view .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: 14px; }
+.lopts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: .9rem; }
+.lopts select { height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); color: inherit; font: inherit; }
+.ltw { overflow-x: auto; }
+.ltbl { border-collapse: collapse; width: 100%; font-size: .88rem; }
+.ltbl th, .ltbl td { padding: 5px 6px; text-align: left; white-space: nowrap; }
+.ltbl th { color: var(--muted); font-weight: 600; font-size: .78rem; }
+.ltbl input { width: 54px; height: 40px; padding: 0 6px; text-align: center; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); color: inherit; font: inherit; }
+.lsum { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-bottom: 10px; }
+.lsum b { display: block; font-size: 1.2rem; }
+.lok { color: var(--ok); } .lbad { color: var(--danger); }
+.lsteps { padding-left: 22px; display: grid; gap: 6px; }
+.ltruck { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ltr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 420px; padding: 10px; border: 2px solid var(--muted); border-radius: var(--r-m); }
+.lcol { display: grid; gap: 3px; align-content: start; }
+.lc { height: 26px; border-radius: 6px; background: hsl(var(--h) 65% 78%); color: #1c1917; font-size: .78rem; font-weight: 600; display: flex; align-items: center; justify-content: space-between; padding: 0 7px; }
+.lc small { font-weight: 500; opacity: .7; } .lc.x { outline: 2px solid var(--danger); }
+.le { height: 26px; border-radius: 6px; border: 1px dashed var(--line); }
+.llg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: .82rem; }
+.llg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; background: hsl(var(--h) 65% 78%); }
+
+/* ===== v10: accesibilidad y menos ruido ===== */
+@media (prefers-color-scheme: dark) { :root { --ok: #4ade80; } }
+#tabs::-webkit-scrollbar { display: none; }
+.skip { position: absolute; left: 8px; top: -60px; z-index: 10; padding: 10px 14px; border-radius: var(--r-s); background: var(--surface); color: var(--text); border: 2px solid var(--accent-text); }
+.skip:focus { top: 8px; }
+.ltbl input { width: 56px; height: 44px; }
+.lhead { font-size: 1.05rem; font-weight: 700; margin-bottom: 2px; }
+.lmeta { color: var(--muted); font-size: .88rem; margin-bottom: 12px; }
+.ldet { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); }
+.ldet summary { cursor: pointer; padding: 12px 14px; min-height: 44px; font-weight: 600; font-size: .92rem; }
+.ldet > :not(summary) { padding: 0 14px 14px 36px; }
+.ldet > p { padding-left: 14px; }
+
+/* ===== v11: menos ruido ===== */
+header h1 { font-size: 1.1rem; margin: 0 0 8px; }
+.summary { background: var(--surface); border-color: var(--line); color: var(--muted); font-size: .85rem; }
+.summary b { font-weight: 600; }
+#sum-done-wrap, #sum-car-wrap { font-size: 1.05rem; }
+.extra summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: .84rem; font-weight: 600; cursor: pointer; }
+.extra .meta { padding-bottom: 6px; }
+</style>
+</head>
+<body data-mode="search">
+<svg hidden aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13 5.4 5M7 13l-2.29 2.29c-.63.63-.18 1.71.7 1.71H17m0 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-8 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/></symbol>
+</svg>
+
+<a class="skip" href="#main">Saltar al contenido</a>
+<div class="wrap">
+  <header>
+    <h1>Tiendas demo</h1>
+    <div class="tabs" id="tabs" role="tablist">
+      <button class="tab" type="button" role="tab" data-mode="search" aria-selected="true">Buscador</button>
+      <button class="tab" type="button" role="tab" data-mode="route" aria-selected="false">Mi Ruta</button>
+      <button class="tab" type="button" role="tab" data-mode="plan" aria-selected="false">Plan</button>
+      <button class="tab" type="button" role="tab" data-mode="lib" aria-selected="false">Guardadas</button>
+      <button class="tab" type="button" role="tab" data-mode="load" aria-selected="false">Carga</button>
+    </div>
+
+    <div id="pane-search" class="search">
+      <label class="sr" for="q">Buscar tienda</label>
+      <svg class="icon lens"><use href="#i-search"/></svg>
+      <input id="q" class="field" type="search" placeholder="ID, nombre o dirección…" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button id="clear" class="clear" type="button" aria-label="Borrar búsqueda" hidden><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+
+    <div id="pane-route" class="route-pane" hidden>
+      <div id="trips" class="trips" role="group" aria-label="Viajes"></div>
+      <div id="kind-pick" class="kindpick" role="group" aria-label="Tipo de viaje nuevo" hidden></div>
+      <div id="trip-ui" class="route-pane" hidden>
+        <p id="kind-pill" class="pill" hidden></p>
+        <label class="km" for="km-start"><span>Km inicial</span><input id="km-start" class="kmin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7" placeholder="0" autocomplete="off"></label>
+        <div id="summary" class="summary" hidden>
+          <div id="sum-load-wrap" hidden><b>Carga:</b> <span id="sum-load"></span></div>
+          <div id="sum-done-wrap"><b>Hechas:</b> <span id="sum-done">0/0</span></div>
+          <div id="sum-car-wrap"><b>Carros:</b> <span id="sum-car">0</span></div>
+          <div id="sum-typ-wrap"><b>Tipo:</b> <span id="sum-typ">-</span></div>
+          <div id="sum-nev-wrap" hidden><b>Neveras:</b> <span id="sum-nev">0</span></div>
+          <div id="sum-day-wrap" hidden><b>Km del día:</b> <span id="sum-day"></span></div>
+          <div id="sum-end-wrap" hidden><b>Terminado:</b> <span id="sum-end"></span></div>
+        </div>
+        <details id="trip-more" class="settings">
+          <summary>Añadir tiendas y ajustes del viaje</summary>
+          <div class="stack">
+            <form id="r-form" class="row" autocomplete="off">
+              <input id="r-q" class="field" type="text" enterkeyhint="done" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Añadir tiendas: 28 (V) + 19 (T)" aria-label="IDs de las tiendas a añadir al viaje">
+              <button id="r-btn" class="btn btn-accent" type="submit">Añadir</button>
+            </form>
+            <p class="muted hint">En el texto, (T) = S+V+C+P y (F) = P+V+C.</p>
+            <p id="r-msg" class="muted" role="status" hidden></p>
+            <input id="t-name" class="field" type="text" maxlength="40" aria-label="Nombre del viaje" placeholder="Nombre del viaje">
+            <input id="t-load" class="field" type="text" maxlength="80" aria-label="Carga en la central" placeholder="Carga: 14:30h · Hielo + Carne">
+            <div id="t-kind"></div>
+            <textarea id="t-note" class="field" maxlength="400" aria-label="Notas del viaje" placeholder="Notas del viaje (puertas, llaves, incidencias...)"></textarea>
+            <div class="char muted"><span id="t-char">0</span>/400</div>
+            <div class="btn-row">
+              <button id="t-dup" class="btn" type="button">Duplicar viaje</button>
+              <button id="t-del" class="btn btn-danger" type="button"><svg class="icon"><use href="#i-trash"/></svg>Borrar viaje</button>
+            </div>
+            <button id="clear-open" class="btn btn-danger" type="button"><svg class="icon"><use href="#i-trash"/></svg>Borrar toda la ruta</button>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <div id="pane-plan" class="route-pane" hidden>
+      <div id="plan-days" class="trips days" role="group" aria-label="Día de la semana"></div>
+      <div id="plan-shift" class="switch" role="group" aria-label="Turno">
+        <button type="button" data-shift="M">Mañana</button>
+        <button type="button" data-shift="T">Tarde</button>
+      </div>
+      <details class="settings">
+        <summary>Ajustes del plan</summary>
+        <div class="stack">
+          <input id="plan-name" class="field" type="text" maxlength="60" aria-label="Ruta y camión" placeholder="Ruta y camión (ej. Vilafortuny Nº 9 · 5549 MPN)">
+          <button id="plan-save" class="btn" type="button">Guardar Mi Ruta como plantilla de este turno</button>
+          <button id="plan-example" class="btn" type="button">Cargar ejemplo de la hoja (Ruta 9)</button>
+          <button id="plan-clear" class="btn btn-danger" type="button"><svg class="icon"><use href="#i-trash"/></svg>Borrar todo el plan</button>
+        </div>
+      </details>
+    </div>
+
+    <p id="count" class="muted" role="status" aria-live="polite">Cargando…</p>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div id="stops" class="stops" role="group" aria-label="Paradas del viaje" hidden></div>
+    <div id="tools" class="tools" hidden>
+      <div id="switch" class="switch" role="group" aria-label="Vista de tiendas">
+        <button type="button" data-view="list">Lista</button>
+        <button type="button" data-view="slider">Tienda a tienda</button>
+      </div>
+      <div id="pager" class="pager" hidden>
+        <button type="button" id="prev" aria-label="Tienda anterior">‹</button>
+        <span id="pos" class="muted"></span>
+        <button type="button" id="next" aria-label="Tienda siguiente">›</button>
+      </div>
+    </div>
+    <ul id="list" data-view="list"></ul>
+    <ul id="plan-list" class="plan-list" hidden></ul>
+    <p id="empty" class="state" hidden></p>
+    <section id="load-view" hidden>
+      <div id="load-trips" class="trips" role="group" aria-label="Viaje a cargar"></div>
+      <div id="load-opts" class="panel" hidden></div>
+      <div id="load-tbl" class="panel" hidden></div>
+      <div id="load-res" style="display:grid;gap:12px"></div>
+    </section>
+
+    <section id="lib-view" hidden>
+      <div class="libpanel">
+        <h2 class="sec" style="margin:0">Guardar</h2>
+        <input id="lib-name" class="field" type="text" maxlength="60" aria-label="Nombre de la copia" placeholder="Nombre (ej. Lunes 17 nov)">
+        <div class="btn-row">
+          <button id="lib-save-route" class="btn btn-accent big" type="button">Guardar Mi Ruta</button>
+          <button id="lib-save-plan" class="btn big" type="button">Guardar Plan</button>
+        </div>
+        <p class="muted">Mi Ruta se guarda tal cual está (carros, tipos y paradas hechas). El Plan guarda las plantillas semanales.</p>
+      </div>
+      <h2 class="sec">Guardadas</h2>
+      <ul id="lib-list" class="lib-list"></ul>
+      <p id="lib-empty" class="state" hidden>Todavía no has guardado nada.</p>
+      <div class="libpanel">
+        <h2 class="sec" style="margin:0">Copia de seguridad</h2>
+        <div class="btn-row">
+          <button id="lib-export" class="btn big" type="button">Exportar todo</button>
+          <label class="btn big filebtn">Importar archivo<input id="lib-import" type="file" accept=".json,application/json,text/plain"></label>
+        </div>
+        <details class="settings">
+          <summary>¿No funciona el archivo? Copiar y pegar texto</summary>
+          <div class="stack">
+            <button id="lib-copy" class="btn" type="button">Copiar la copia como texto</button>
+            <textarea id="lib-paste" class="field" aria-label="Texto de una copia" placeholder="Pega aquí el texto de una copia o de una ruta exportada"></textarea>
+            <button id="lib-paste-go" class="btn" type="button">Importar el texto pegado</button>
+          </div>
+        </details>
+        <details class="settings"><summary>Dónde se guardan los datos</summary><div class="stack"><p class="muted">Todo se guarda solo en este dispositivo. Safari puede borrar los datos de una web que no abres durante 7 días de uso del navegador (las webs añadidas a la pantalla de inicio están exentas): exporta una copia de vez en cuando.</p></div></details>
+      </div>
+    </section>
+    <div id="finish-bar" class="finish-bar" hidden>
+      <label class="km" for="km-end"><span>Km final</span><input id="km-end" class="kmin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7" placeholder="0" autocomplete="off"></label>
+      <p id="km-info" class="km-info" role="status" hidden></p>
+      <button id="finish" class="btn finish" type="button"></button>
+    </div>
+    <div id="plan-bar" class="finish-bar" hidden>
+      <div class="btn-row">
+        <button id="plan-load" class="btn btn-accent big" type="button">Cargar en Mi Ruta</button>
+        <button id="plan-append" class="btn big" type="button">Añadir a Mi Ruta</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="dialog">
+  <div class="dlg">
+    <h2 id="dlg-title"></h2>
+    <p id="dlg-text"></p>
+    <p id="dlg-warn" hidden>⚠️ <strong>Recuerda anotar manualmente los kilómetros de inicio y fin en la hoja de registro oficial.</strong></p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" value="cancel">Cancelar</button>
+      <button id="dlg-ok" class="btn btn-danger-solid" type="button" value="ok"></button>
+    </div>
+  </div>
+</dialog>
+
+<template id="tpl">
+  <li class="card stop">
+    <span class="id"></span>
+    <div class="head"><h2 class="name"></h2><p class="city"></p></div>
+    <div class="info">
+      <p class="addr"></p>
+      <p class="hours"><svg class="icon"><use href="#i-clock"/></svg><span></span></p>
+      <details class="extra"><summary>Más datos</summary><div class="meta">
+        <span class="wifi"></span>
+        <button class="coords" type="button" data-act="copy" title="Copiar coordenadas"></button>
+      </div></details>
+      <button class="btn btn-danger rmbtn" type="button" data-act="remove"><svg class="icon"><use href="#i-trash"/></svg>Quitar de este viaje</button>
+    </div>
+    <div class="actions">
+      <a class="btn btn-accent call"><svg class="icon"><use href="#i-phone"/></svg><span></span></a>
+      <a class="btn map" target="_blank" rel="noopener noreferrer"><svg class="icon"><use href="#i-pin"/></svg><span>Cómo llegar</span></a>
+      <button class="btn add" type="button" data-act="add"><svg class="icon"><use href="#i-plus"/></svg><span></span></button>
+    </div>
+    <div class="card-route">
+      <div class="types"></div>
+      <div class="route-row">
+        <div class="stepper">
+          <button type="button" class="sb" data-act="dec" aria-label="Un carro menos">−</button>
+          <label class="sval"><small>Carros</small><input class="car" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="0" aria-label="Carros"></label>
+          <button type="button" class="sb plus" data-act="inc" aria-label="Un carro más">+</button>
+        </div>
+        <button class="btn done" type="button" data-act="done" aria-pressed="false"><svg class="icon"><use href="#i-check"/></svg><span>Marcar hecha</span></button>
+      </div>
+    </div>
+    <button class="more" type="button" data-act="more" aria-expanded="false">Detalles ▾</button>
+  </li>
+</template>
+
+<script type="application/json" id="data">{"total_shops":93,"shops":[
+{"shop_id":"01","shop_name":"Demostore: TIENDA 01","address":"Calle Demostore 1\n25001 CIUDAD DEMO 2\nESPAÑA","latitude":41.2,"longitude":0.5,"has_wifi":true,"phone":"600000001","opening":"9.00h-21.00h"},
+{"shop_id":"02","shop_name":"Demostore: TIENDA 02","address":"Calle Demostore 2\n25002 CIUDAD DEMO 3\nESPAÑA","latitude":41.211,"longitude":0.5,"has_wifi":true,"phone":"600000002","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"03","shop_name":"Demostore: TIENDA 03","address":"Calle Demostore 3\n25003 CIUDAD DEMO 4\nESPAÑA","latitude":41.222,"longitude":0.5,"has_wifi":true,"phone":"600000003","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"04","shop_name":"Demostore: TIENDA 04","address":"Calle Demostore 4\n25004 CIUDAD DEMO 5\nESPAÑA","latitude":41.233,"longitude":0.5,"has_wifi":true,"phone":"600000004","opening":"9.00h-21.00h"},
+{"shop_id":"05","shop_name":"Demostore: TIENDA 05","address":"Calle Demostore 5\n25005 CIUDAD DEMO 1\nESPAÑA","latitude":41.244,"longitude":0.5,"has_wifi":true,"phone":"600000005","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"06","shop_name":"Demostore: TIENDA 06","address":"Calle Demostore 6\n25006 CIUDAD DEMO 2\nESPAÑA","latitude":41.255,"longitude":0.5,"has_wifi":false,"phone":"600000006","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"07","shop_name":"Demostore: TIENDA 07","address":"Calle Demostore 7\n25007 CIUDAD DEMO 3\nESPAÑA","latitude":41.266,"longitude":0.5,"has_wifi":true,"phone":"600000007","opening":"9.00h-21.00h"},
+{"shop_id":"08","shop_name":"Demostore: TIENDA 08","address":"Calle Demostore 8\n25008 CIUDAD DEMO 4\nESPAÑA","latitude":41.277,"longitude":0.5,"has_wifi":true,"phone":"600000008","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"09","shop_name":"Demostore: TIENDA 09","address":"Calle Demostore 9\n25009 CIUDAD DEMO 5\nESPAÑA","latitude":41.288,"longitude":0.5,"has_wifi":true,"phone":"600000009","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"10","shop_name":"Demostore: TIENDA 10","address":"Calle Demostore 10\n25010 CIUDAD DEMO 1\nESPAÑA","latitude":41.299,"longitude":0.5,"has_wifi":true,"phone":"600000010","opening":"9.00h-21.00h"},
+{"shop_id":"12","shop_name":"Demostore: TIENDA 11","address":"Calle Demostore 11\n25011 CIUDAD DEMO 2\nESPAÑA","latitude":41.2,"longitude":0.513,"has_wifi":true,"phone":"600000011","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"13","shop_name":"Demostore: TIENDA 12","address":"Calle Demostore 12\n25012 CIUDAD DEMO 3\nESPAÑA","latitude":41.211,"longitude":0.513,"has_wifi":true,"phone":"600000012","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"14","shop_name":"Demostore: TIENDA 13","address":"Calle Demostore 13\n25013 CIUDAD DEMO 4\nESPAÑA","latitude":41.222,"longitude":0.513,"has_wifi":true,"phone":"600000013","opening":"9.00h-21.00h"},
+{"shop_id":"15","shop_name":"Demostore: TIENDA 14","address":"Calle Demostore 14\n25014 CIUDAD DEMO 5\nESPAÑA","latitude":41.233,"longitude":0.513,"has_wifi":true,"phone":"600000014","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"16","shop_name":"Demostore: TIENDA 15","address":"Calle Demostore 15\n25015 CIUDAD DEMO 1\nESPAÑA","latitude":41.244,"longitude":0.513,"has_wifi":true,"phone":"600000015","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"17","shop_name":"Demostore: TIENDA 16","address":"Calle Demostore 16\n25016 CIUDAD DEMO 2\nESPAÑA","latitude":41.255,"longitude":0.513,"has_wifi":true,"phone":"600000016","opening":"9.00h-21.00h"},
+{"shop_id":"18","shop_name":"Demostore: TIENDA 17","address":"Calle Demostore 17\n25017 CIUDAD DEMO 3\nESPAÑA","latitude":41.266,"longitude":0.513,"has_wifi":false,"phone":"600000017","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"19","shop_name":"Demostore: TIENDA 18","address":"Calle Demostore 18\n25018 CIUDAD DEMO 4\nESPAÑA","latitude":41.277,"longitude":0.513,"has_wifi":true,"phone":"600000018","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"20","shop_name":"Demostore: TIENDA 19","address":"Calle Demostore 19\n25019 CIUDAD DEMO 5\nESPAÑA","latitude":41.288,"longitude":0.513,"has_wifi":true,"phone":"600000019","opening":"9.00h-21.00h"},
+{"shop_id":"21","shop_name":"Demostore: TIENDA 20","address":"Calle Demostore 20\n25020 CIUDAD DEMO 1\nESPAÑA","latitude":41.299,"longitude":0.513,"has_wifi":true,"phone":"600000020","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"22","shop_name":"Demostore: TIENDA 21","address":"Calle Demostore 21\n25021 CIUDAD DEMO 2\nESPAÑA","latitude":41.2,"longitude":0.526,"has_wifi":true,"phone":"600000021","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"23","shop_name":"Demostore: TIENDA 22","address":"Calle Demostore 22\n25022 CIUDAD DEMO 3\nESPAÑA","latitude":41.211,"longitude":0.526,"has_wifi":true,"phone":"600000022","opening":"9.00h-21.00h"},
+{"shop_id":"24","shop_name":"Demostore: TIENDA 23","address":"Calle Demostore 23\n25023 CIUDAD DEMO 4\nESPAÑA","latitude":41.222,"longitude":0.526,"has_wifi":true,"phone":"600000023","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"25","shop_name":"Demostore: TIENDA 24","address":"Calle Demostore 24\n25024 CIUDAD DEMO 5\nESPAÑA","latitude":41.233,"longitude":0.526,"has_wifi":true,"phone":"600000024","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"26","shop_name":"Demostore: TIENDA 25","address":"Calle Demostore 25\n25025 CIUDAD DEMO 1\nESPAÑA","latitude":41.244,"longitude":0.526,"has_wifi":true,"phone":"600000025","opening":"9.00h-21.00h"},
+{"shop_id":"27","shop_name":"Demostore: TIENDA 26","address":"Calle Demostore 26\n25026 CIUDAD DEMO 2\nESPAÑA","latitude":41.255,"longitude":0.526,"has_wifi":true,"phone":"600000026","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"28","shop_name":"Demostore: TIENDA 27","address":"Calle Demostore 27\n25027 CIUDAD DEMO 3\nESPAÑA","latitude":41.266,"longitude":0.526,"has_wifi":true,"phone":"600000027","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"29","shop_name":"Demostore: TIENDA 28","address":"Calle Demostore 28\n25028 CIUDAD DEMO 4\nESPAÑA","latitude":41.277,"longitude":0.526,"has_wifi":true,"phone":"600000028","opening":"9.00h-21.00h"},
+{"shop_id":"30","shop_name":"Demostore: TIENDA 29","address":"Calle Demostore 29\n25029 CIUDAD DEMO 5\nESPAÑA","latitude":41.288,"longitude":0.526,"has_wifi":false,"phone":"600000029","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"31","shop_name":"Demostore: TIENDA 30","address":"Calle Demostore 30\n25030 CIUDAD DEMO 1\nESPAÑA","latitude":41.299,"longitude":0.526,"has_wifi":true,"phone":"600000030","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"32","shop_name":"Demostore: TIENDA 31","address":"Calle Demostore 31\n25031 CIUDAD DEMO 2\nESPAÑA","latitude":41.2,"longitude":0.539,"has_wifi":true,"phone":"600000031","opening":"9.00h-21.00h"},
+{"shop_id":"33","shop_name":"Demostore: TIENDA 32","address":"Calle Demostore 32\n25032 CIUDAD DEMO 3\nESPAÑA","latitude":41.211,"longitude":0.539,"has_wifi":true,"phone":"600000032","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"34","shop_name":"Demostore: TIENDA 33","address":"Calle Demostore 33\n25033 CIUDAD DEMO 4\nESPAÑA","latitude":41.222,"longitude":0.539,"has_wifi":true,"phone":"600000033","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"35","shop_name":"Demostore: TIENDA 34","address":"Calle Demostore 34\n25034 CIUDAD DEMO 5\nESPAÑA","latitude":41.233,"longitude":0.539,"has_wifi":true,"phone":"600000034","opening":"9.00h-21.00h"},
+{"shop_id":"36","shop_name":"Demostore: TIENDA 35","address":"Calle Demostore 35\n25035 CIUDAD DEMO 1\nESPAÑA","latitude":41.244,"longitude":0.539,"has_wifi":true,"phone":"600000035","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"37","shop_name":"Demostore: TIENDA 36","address":"Calle Demostore 36\n25036 CIUDAD DEMO 2\nESPAÑA","latitude":41.255,"longitude":0.539,"has_wifi":true,"phone":"600000036","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"38","shop_name":"Demostore: TIENDA 37","address":"Calle Demostore 37\n25037 CIUDAD DEMO 3\nESPAÑA","latitude":41.266,"longitude":0.539,"has_wifi":true,"phone":"600000037","opening":"9.00h-21.00h"},
+{"shop_id":"39","shop_name":"Demostore: TIENDA 38","address":"Calle Demostore 38\n25038 CIUDAD DEMO 4\nESPAÑA","latitude":41.277,"longitude":0.539,"has_wifi":true,"phone":"600000038","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"40","shop_name":"Demostore: TIENDA 39","address":"Calle Demostore 39\n25039 CIUDAD DEMO 5\nESPAÑA","latitude":41.288,"longitude":0.539,"has_wifi":true,"phone":"600000039","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"41","shop_name":"Demostore: TIENDA 40","address":"Calle Demostore 40\n25040 CIUDAD DEMO 1\nESPAÑA","latitude":41.299,"longitude":0.539,"has_wifi":true,"phone":"600000040","opening":"9.00h-21.00h"},
+{"shop_id":"42","shop_name":"Demostore: TIENDA 41","address":"Calle Demostore 41\n25041 CIUDAD DEMO 2\nESPAÑA","latitude":41.2,"longitude":0.552,"has_wifi":true,"phone":"600000041","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"43","shop_name":"Demostore: TIENDA 42","address":"Calle Demostore 42\n25042 CIUDAD DEMO 3\nESPAÑA","latitude":41.211,"longitude":0.552,"has_wifi":true,"phone":"600000042","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"44","shop_name":"Demostore: TIENDA 43","address":"Calle Demostore 43\n25043 CIUDAD DEMO 4\nESPAÑA","latitude":41.222,"longitude":0.552,"has_wifi":true,"phone":"600000043","opening":"9.00h-21.00h"},
+{"shop_id":"45","shop_name":"Demostore: TIENDA 44","address":"Calle Demostore 44\n25044 CIUDAD DEMO 5\nESPAÑA","latitude":41.233,"longitude":0.552,"has_wifi":true,"phone":"600000044","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"46","shop_name":"Demostore: TIENDA 45","address":"Calle Demostore 45\n25045 CIUDAD DEMO 1\nESPAÑA","latitude":41.244,"longitude":0.552,"has_wifi":true,"phone":"600000045","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"47","shop_name":"Demostore: TIENDA 46","address":"Calle Demostore 46\n25046 CIUDAD DEMO 2\nESPAÑA","latitude":41.255,"longitude":0.552,"has_wifi":true,"phone":"600000046","opening":"9.00h-21.00h"},
+{"shop_id":"48","shop_name":"Demostore: TIENDA 47","address":"Calle Demostore 47\n25047 CIUDAD DEMO 3\nESPAÑA","latitude":41.266,"longitude":0.552,"has_wifi":true,"phone":"600000047","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"49","shop_name":"Demostore: TIENDA 48","address":"Calle Demostore 48\n25048 CIUDAD DEMO 4\nESPAÑA","latitude":41.277,"longitude":0.552,"has_wifi":true,"phone":"600000048","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"50","shop_name":"Demostore: TIENDA 49","address":"Calle Demostore 49\n25049 CIUDAD DEMO 5\nESPAÑA","latitude":41.288,"longitude":0.552,"has_wifi":true,"phone":"600000049","opening":"9.00h-21.00h"},
+{"shop_id":"51","shop_name":"Demostore: TIENDA 50","address":"Calle Demostore 50\n25050 CIUDAD DEMO 1\nESPAÑA","latitude":41.299,"longitude":0.552,"has_wifi":true,"phone":"600000050","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"52","shop_name":"Demostore: TIENDA 51","address":"Calle Demostore 51\n25051 CIUDAD DEMO 2\nESPAÑA","latitude":41.2,"longitude":0.565,"has_wifi":true,"phone":"600000051","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"53","shop_name":"Demostore: TIENDA 52","address":"Calle Demostore 52\n25052 CIUDAD DEMO 3\nESPAÑA","latitude":41.211,"longitude":0.565,"has_wifi":true,"phone":"600000052","opening":"9.00h-21.00h"},
+{"shop_id":"54","shop_name":"Demostore: TIENDA 53","address":"Calle Demostore 53\n25053 CIUDAD DEMO 4\nESPAÑA","latitude":41.222,"longitude":0.565,"has_wifi":true,"phone":"600000053","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"55","shop_name":"Demostore: TIENDA 54","address":"Calle Demostore 54\n25054 CIUDAD DEMO 5\nESPAÑA","latitude":41.233,"longitude":0.565,"has_wifi":true,"phone":"600000054","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"56","shop_name":"Demostore: TIENDA 55","address":"Calle Demostore 55\n25055 CIUDAD DEMO 1\nESPAÑA","latitude":41.244,"longitude":0.565,"has_wifi":true,"phone":"600000055","opening":"9.00h-21.00h"},
+{"shop_id":"57","shop_name":"Demostore: TIENDA 56","address":"Calle Demostore 56\n25056 CIUDAD DEMO 2\nESPAÑA","latitude":41.255,"longitude":0.565,"has_wifi":false,"phone":"600000056","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"58","shop_name":"Demostore: TIENDA 57","address":"Calle Demostore 57\n25057 CIUDAD DEMO 3\nESPAÑA","latitude":41.266,"longitude":0.565,"has_wifi":true,"phone":"600000057","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"59","shop_name":"Demostore: TIENDA 58","address":"Calle Demostore 58\n25058 CIUDAD DEMO 4\nESPAÑA","latitude":41.277,"longitude":0.565,"has_wifi":true,"phone":"600000058","opening":"9.00h-21.00h"},
+{"shop_id":"60","shop_name":"Demostore: TIENDA 59","address":"Calle Demostore 59\n25059 CIUDAD DEMO 5\nESPAÑA","latitude":41.288,"longitude":0.565,"has_wifi":true,"phone":"600000059","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"61","shop_name":"Demostore: TIENDA 60","address":"Calle Demostore 60\n25060 CIUDAD DEMO 1\nESPAÑA","latitude":41.299,"longitude":0.565,"has_wifi":true,"phone":"600000060","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"62","shop_name":"Demostore: TIENDA 61","address":"Calle Demostore 61\n25061 CIUDAD DEMO 2\nESPAÑA","latitude":41.2,"longitude":0.578,"has_wifi":true,"phone":"600000061","opening":"9.00h-21.00h"},
+{"shop_id":"63","shop_name":"Demostore: TIENDA 62","address":"Calle Demostore 62\n25062 CIUDAD DEMO 3\nESPAÑA","latitude":41.211,"longitude":0.578,"has_wifi":false,"phone":"600000062","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"64","shop_name":"Demostore: TIENDA 63","address":"Calle Demostore 63\n25063 CIUDAD DEMO 4\nESPAÑA","latitude":41.222,"longitude":0.578,"has_wifi":true,"phone":"600000063","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"65","shop_name":"Demostore: TIENDA 64","address":"Calle Demostore 64\n25064 CIUDAD DEMO 5\nESPAÑA","latitude":41.233,"longitude":0.578,"has_wifi":true,"phone":"600000064","opening":"9.00h-21.00h"},
+{"shop_id":"67","shop_name":"Demostore: TIENDA 65","address":"Calle Demostore 65\n25065 CIUDAD DEMO 1\nESPAÑA","latitude":41.244,"longitude":0.578,"has_wifi":true,"phone":"600000065","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"68","shop_name":"Demostore: TIENDA 66","address":"Calle Demostore 66\n25066 CIUDAD DEMO 2\nESPAÑA","latitude":41.255,"longitude":0.578,"has_wifi":true,"phone":"600000066","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"69","shop_name":"Demostore: TIENDA 67","address":"Calle Demostore 67\n25067 CIUDAD DEMO 3\nESPAÑA","latitude":41.266,"longitude":0.578,"has_wifi":true,"phone":"600000067","opening":"9.00h-21.00h"},
+{"shop_id":"70","shop_name":"Demostore: TIENDA 68","address":"Calle Demostore 68\n25068 CIUDAD DEMO 4\nESPAÑA","latitude":41.277,"longitude":0.578,"has_wifi":true,"phone":"600000068","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"71","shop_name":"Demostore: TIENDA 69","address":"Calle Demostore 69\n25069 CIUDAD DEMO 5\nESPAÑA","latitude":41.288,"longitude":0.578,"has_wifi":true,"phone":"600000069","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"73","shop_name":"Demostore: TIENDA 70","address":"Calle Demostore 70\n25070 CIUDAD DEMO 1\nESPAÑA","latitude":41.299,"longitude":0.578,"has_wifi":true,"phone":"600000070","opening":"9.00h-21.00h"},
+{"shop_id":"74","shop_name":"Demostore: TIENDA 71","address":"Calle Demostore 71\n25071 CIUDAD DEMO 2\nESPAÑA","latitude":41.2,"longitude":0.591,"has_wifi":false,"phone":"600000071","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"75","shop_name":"Demostore: TIENDA 72","address":"Calle Demostore 72\n25072 CIUDAD DEMO 3\nESPAÑA","latitude":41.211,"longitude":0.591,"has_wifi":true,"phone":"600000072","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"76","shop_name":"Demostore: TIENDA 73","address":"Calle Demostore 73\n25073 CIUDAD DEMO 4\nESPAÑA","latitude":41.222,"longitude":0.591,"has_wifi":true,"phone":"600000073","opening":"9.00h-21.00h"},
+{"shop_id":"78","shop_name":"Demostore: TIENDA 74","address":"Calle Demostore 74\n25074 CIUDAD DEMO 5\nESPAÑA","latitude":41.233,"longitude":0.591,"has_wifi":true,"phone":"600000074","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"79","shop_name":"Demostore: TIENDA 75","address":"Calle Demostore 75\n25075 CIUDAD DEMO 1\nESPAÑA","latitude":41.244,"longitude":0.591,"has_wifi":true,"phone":"600000075","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"80","shop_name":"Demostore: TIENDA 76","address":"Calle Demostore 76\n25076 CIUDAD DEMO 2\nESPAÑA","latitude":41.255,"longitude":0.591,"has_wifi":false,"phone":"600000076","opening":"9.00h-21.00h"},
+{"shop_id":"81","shop_name":"Demostore: TIENDA 77","address":"Calle Demostore 77\n25077 CIUDAD DEMO 3\nESPAÑA","latitude":41.266,"longitude":0.591,"has_wifi":true,"phone":"600000077","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"82","shop_name":"Demostore: TIENDA 78","address":"Calle Demostore 78\n25078 CIUDAD DEMO 4\nESPAÑA","latitude":41.277,"longitude":0.591,"has_wifi":true,"phone":"600000078","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"83","shop_name":"Demostore: TIENDA 79","address":"Calle Demostore 79\n25079 CIUDAD DEMO 5\nESPAÑA","latitude":41.288,"longitude":0.591,"has_wifi":false,"phone":"600000079","opening":"9.00h-21.00h"},
+{"shop_id":"A0","shop_name":"Demostore: TIENDA 80","address":"Calle Demostore 80\n25080 CIUDAD DEMO 1\nESPAÑA","latitude":41.299,"longitude":0.591,"has_wifi":true,"phone":"600000080","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"A1","shop_name":"Demostore: TIENDA 81","address":"Calle Demostore 81\n25081 CIUDAD DEMO 2\nESPAÑA","latitude":41.2,"longitude":0.604,"has_wifi":true,"phone":"600000081","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"A3","shop_name":"Demostore: TIENDA 82","address":"Calle Demostore 82\n25082 CIUDAD DEMO 3\nESPAÑA","latitude":41.211,"longitude":0.604,"has_wifi":true,"phone":"600000082","opening":"9.00h-21.00h"},
+{"shop_id":"A4","shop_name":"Demostore: TIENDA 83","address":"Calle Demostore 83\n25083 CIUDAD DEMO 4\nESPAÑA","latitude":41.222,"longitude":0.604,"has_wifi":true,"phone":"600000083","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"A6","shop_name":"Demostore: TIENDA 84","address":"Calle Demostore 84\n25084 CIUDAD DEMO 5\nESPAÑA","latitude":41.233,"longitude":0.604,"has_wifi":true,"phone":"600000084","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"A7","shop_name":"Demostore: TIENDA 85","address":"Calle Demostore 85\n25085 CIUDAD DEMO 1\nESPAÑA","latitude":41.244,"longitude":0.604,"has_wifi":true,"phone":"600000085","opening":"9.00h-21.00h"},
+{"shop_id":"A8","shop_name":"Demostore: TIENDA 86","address":"Calle Demostore 86\n25086 CIUDAD DEMO 2\nESPAÑA","latitude":41.255,"longitude":0.604,"has_wifi":true,"phone":"600000086","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"A9","shop_name":"Demostore: TIENDA 87","address":"Calle Demostore 87\n25087 CIUDAD DEMO 3\nESPAÑA","latitude":41.266,"longitude":0.604,"has_wifi":true,"phone":"600000087","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"B0","shop_name":"Demostore: TIENDA 88","address":"Calle Demostore 88\n25088 CIUDAD DEMO 4\nESPAÑA","latitude":41.277,"longitude":0.604,"has_wifi":true,"phone":"600000088","opening":"9.00h-21.00h"},
+{"shop_id":"B1","shop_name":"Demostore: TIENDA 89","address":"Calle Demostore 89\n25089 CIUDAD DEMO 5\nESPAÑA","latitude":41.288,"longitude":0.604,"has_wifi":true,"phone":"600000089","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"B2","shop_name":"Demostore: TIENDA 90","address":"Calle Demostore 90\n25090 CIUDAD DEMO 1\nESPAÑA","latitude":41.299,"longitude":0.604,"has_wifi":true,"phone":"600000090","opening":"dill-dis 9.00h a 21.00h"},
+{"shop_id":"B3","shop_name":"Demostore: TIENDA 91","address":"Calle Demostore 91\n25091 CIUDAD DEMO 2\nESPAÑA","latitude":41.2,"longitude":0.617,"has_wifi":true,"phone":"600000091","opening":"9.00h-21.00h"},
+{"shop_id":"B4","shop_name":"Demostore: TIENDA 92","address":"Calle Demostore 92\n25092 CIUDAD DEMO 3\nESPAÑA","latitude":41.211,"longitude":0.617,"has_wifi":true,"phone":"600000092","opening":"9.00h a 14.00h-17.00h a 20.30h"},
+{"shop_id":"B5","shop_name":"Demostore: TIENDA 93","address":"Calle Demostore 93\n25093 CIUDAD DEMO 4\nESPAÑA","latitude":41.222,"longitude":0.617,"has_wifi":true,"phone":"600000093","opening":"dill-dis 9.00h a 21.00h"}
+]}
+</script>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- Constantes y utilidades ---------- */
+  const $ = id => document.getElementById(id);
+  const STORE_KEY = 'buscaPlusRuta';
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const mapsUrl = (lat, lng) => (IOS ? 'https://maps.apple.com/?dirflg=d&daddr=' : 'https://www.google.com/maps/dir/?api=1&destination=') + encodeURIComponent(lat + ',' + lng);
+  const TYPES = [['S', '📦', 'Seco'], ['V', '🥬', 'Verdura'], ['C', '🥩', 'Carne'], ['P', '🐟', 'Pescado'], ['RC', '♻️', 'Recogida']];
+  const EXPAND = { T: ['S', 'V', 'C', 'P'], F: ['P', 'V', 'C'] };              // abreviaturas de la hoja = combinaciones de tipos base
+  const SCROLL = { behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' };
+  const setOn = (el, on) => { el.classList.toggle('is-on', on); el.setAttribute('aria-pressed', on); };
+
+  const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const title = (s, spaced) => {
+    s = s.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (spaced) s = s.replace(/\s+([,.;])/g, '$1').replace(/([,.;])(?=\S)/g, '$1 ');
+    return s.replace(/(^|[\s\-\/.'’´(])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/(^|\s)(i{2,3}|iv|vi{1,3})(?=\s|$)/gi, (_, a, r) => a + r.toUpperCase())
+      .replace(/\s(De|Del|La|El|Les|Los|Las|Dels|I|Y)(?=\s)/g, m => m.toLowerCase())
+      .replace(/\s([DL])(?=['’´])/g, m => m.toLowerCase());
+  };
+  const splitAddress = raw => {
+    const p = raw.split(/[\r\n]+/).map(x => x.trim()).filter(Boolean);
+    const prov = (p.pop() || '').replace(/\s*espa[ñn]a$/i, '');
+    const city = p.pop() || '';
+    const m = city.match(/^(\d+)\s*(.*)$/);
+    return {
+      street: title(p.join(', '), true),
+      city: (m ? m[1] + ' ' : '') + title(m ? m[2] : city) + (prov && norm(prov) !== norm(m ? m[2] : city) ? ' · ' + title(prov) : '')
+    };
+  };
+  const fmtPhone = p => {
+    const d = p.replace(/\D/g, '');
+    return d.length === 9 && !p.includes('+') ? d.replace(/(\d{3})(\d{2})(\d{2})(\d{2})/, '$1 $2 $3 $4') : p;
+  };
+
+  const CONN = /[\sha.\-–—/]/gi;
+  const edge = s => s.replace(/^[\sh.:\-–—/]+|[\s.:\-–—/]+$/gi, '');
+  const DAY = new Map(Object.entries({dill:'Dl',dll:'Dl',dl:'Dl',dilluns:'Dl',dim:'Dm',dm:'Dm',dimarts:'Dm',dx:'Dx',dimecres:'Dx',dij:'Dj',dj:'Dj',dijous:'Dj',div:'Dv',dv:'Dv',divendres:'Dv',diss:'Ds',dis:'Ds',dss:'Ds',ds:'Ds',dissabte:'Ds',dium:'Dg',dg:'Dg',diumenge:'Dg'}));
+  const dayLabel = s => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase().replace(/[a-zà-ÿ]+/g, w => DAY.get(w) || w).replace(/\s+i\s+/g, ', ').replace(/-/g, '–');
+  
+  const formatOpening = raw => {
+    const ms = [...raw.matchAll(/\b(\d{1,2})(?:[:.](\d{2})(?!\d)|(?=\.?h\b))/gi)];
+    if (!ms.length) return raw.trim();
+    const groups = [];
+    let cur = { label: edge(raw.slice(0, ms[0].index)), t: [] };
+    groups.push(cur);
+    let prevEnd = ms[0].index;
+    for (const m of ms) {
+      if (+m[1] > 24 || +(m[2] || 0) > 59) return raw.trim();
+      const between = raw.slice(prevEnd, m.index);
+      if (cur.t.length && between.replace(CONN, '')) {
+        cur = { label: edge(between), t: [] };
+        groups.push(cur);
+      }
+      cur.t.push(+m[1] + ':' + (m[2] || '00'));
+      prevEnd = m.index + m[0].length;
+    }
+    if (raw.slice(prevEnd).replace(CONN, '')) return raw.trim();
+    const lines = [];
+    for (const g of groups) {
+      if (g.t.length !== 2 && g.t.length !== 4) return raw.trim();
+      const slots = [];
+      for (let k = 0; k < g.t.length; k += 2) slots.push(g.t[k] + '–' + g.t[k + 1]);
+      let label = g.label;
+      if (label.includes('/')) {
+        const parts = label.split('/').map(edge).filter(Boolean);
+        label = parts.pop() || '';
+        for (const p of parts) lines.push(dayLabel(p));
+      }
+      lines.push((label ? dayLabel(label) + ': ' : '') + slots.join(' · '));
+    }
+    return lines.join('\n');
+  };
+
+  /* ---------- Datos e índice ---------- */
+  const entries = JSON.parse($('data').textContent).shops.map(s => {
+    const id = norm(s.shop_id);
+    return { s, id, idNum: id.replace(/^0+(?=.)/, ''), name: ' ' + norm(s.shop_name), addr: norm(s.address), node: null };
+  });
+  const byId = new Map();
+  for (const e of entries) byId.set(e.idNum, e).set(e.id, e);
+
+  const score = (e, t) =>
+    e.id === t || e.idNum === t ? 0 : e.id.startsWith(t) ? 1 :
+    e.name.includes(' ' + t) ? 2 : e.name.includes(t) ? 3 : e.addr.includes(t) ? 4 : -1;
+
+  const search = query => {
+    const tokens = norm(query).split(' ').filter(Boolean);
+    if (!tokens.length) return entries;
+    const hits = [];
+    for (const e of entries) {
+      const scores = tokens.map(t => score(e, t));
+      if (!scores.includes(-1)) hits.push([scores.reduce((a, b) => a + b, 0), e]);
+    }
+    return hits.sort((a, b) => a[0] - b[0]).map(h => h[1]);
+  };
+
+  /* ---------- Estado persistente (escritura diferida) ----------
+     state = { v, active, seq, trips: [ { id, name, load, note, kind, kmStart, kmEnd, done, end, stops: [ { id, types, carros, nevera, done } ] } ],
+               plan: { name, day, shift, t: { '1T': [ { name, load, note, kind, stops: [ { id, types } ] } ] } } }
+     Cada viaje tiene sus propias paradas: una tienda puede repetirse en varios viajes con estados distintos.
+     Las rutas guardadas viven aparte (buscaPlusLib) para no mezclarlas con el estado de trabajo. */
+  const blank = () => ({ v: 2, trips: [], active: '', seq: 0, plan: { name: '', day: new Date().getDay() || 1, shift: 'T', t: {} } });
+  // kind: 'ruta' (reparto) · 'neveras' / 'carros' (viajes internos, solo mueven neveras o carros)
+  const KINDS = { ruta: ['🚚', 'Ruta'], neveras: ['🧊', 'Neveras'], carros: ['🛒', 'Carros'] };
+  const kindOf = o => KINDS[o?.kind] ? o.kind : o?.nev ? 'neveras' : 'ruta';           // la v5 guardaba solo «nev»
+  const kindIcon = o => { const k = kindOf(o); return k === 'ruta' ? '' : KINDS[k][0] + ' '; };
+  const tripLabel = (o, i) => { const k = kindOf(o); return o.name.trim() || (k === 'ruta' ? 'Viaje ' + (i + 1) : KINDS[k][1]); };
+  // km: entero ≥ 0 (máx. 7 cifras) o null si está vacío
+  const toKm = v => { const n = typeof v === 'number' || (typeof v === 'string' && v.trim()) ? Number(v) : NaN; return Number.isFinite(n) && n >= 0 ? Math.min(9999999, Math.floor(n)) : null; };
+  const mkTrip = (id, extra = {}) => {
+    const { nev, ...rest } = extra;
+    return { id, name: '', load: '', note: '', done: false, end: 0, stops: [], ...rest, kind: kindOf(extra), kmStart: toKm(rest.kmStart), kmEnd: toKm(rest.kmEnd) };
+  };
+  const kmRun = t => t.kmStart != null && t.kmEnd != null ? t.kmEnd - t.kmStart : null;
+  const fmtKm = n => n.toLocaleString('es-ES') + ' km';
+  const newStop = (id, types = []) => ({ id, types, carros: 0, nevera: false, done: false });
+  const nCars = s => parseInt(s.carros) || 0;
+  // Tipos base: S V C P RC. (T) = S+V+C+P y (F) = P+V+C son abreviaturas de la hoja: se expanden al escribirlas y se
+  // vuelven a mostrar como T / F; en las fichas solo se marcan los tipos base (sin botones T/F que puedan redundar).
+  const TYPE_SET = new Set(TYPES.map(t => t[0]));
+  const normTypes = list => [...new Set((Array.isArray(list) ? list : []).flatMap(k => EXPAND[String(k)] || [String(k)]))].filter(k => TYPE_SET.has(k));
+  const normStops = stops => (Array.isArray(stops) ? stops : []).map(s => ({ ...s, types: normTypes(s?.types) }));
+  const typeTag = (types, sep = '+') => {
+    const base = types.filter(k => k !== 'RC'), same = set => base.length === set.length && set.every(k => base.includes(k));
+    const core = same(EXPAND.T) ? 'T' : same(EXPAND.F) ? 'F' : base.join(sep);
+    return types.includes('RC') ? (core ? core + sep + 'RC' : 'RC') : core;
+  };
+  const normPlan = p => {                                                              // plantillas de la v5: nev → kind
+    const t = {};
+    for (const [k, v] of Object.entries(p?.t || {})) t[k] = (Array.isArray(v) ? v : []).map(({ nev, ...x }) => ({ ...x, kind: kindOf({ kind: x.kind, nev }), stops: normStops(x.stops) }));
+    return { ...blank().plan, ...p, t };
+  };
+
+  // v3 guardaba una única ruta (ids + data + comments): pasa a ser el «Viaje 1»
+  const migrate = raw => {
+    if (!raw || typeof raw !== 'object') return blank();
+    if (raw.v === 2 && Array.isArray(raw.trips)) return { ...blank(), ...raw, trips: raw.trips.map(t => mkTrip(t.id, { ...t, stops: normStops(t.stops) })), plan: normPlan(raw.plan) };
+    const st = blank(), ids = Array.isArray(raw.ids) ? raw.ids : [];
+    if (ids.length) {
+      const stops = normStops([...new Set(ids.map(r => byId.get(norm(String(r)))).filter(Boolean))]
+        .map(e => ({ ...newStop(e.id), ...raw.data?.[e.id] })));
+      st.trips.push(mkTrip('t1', { note: raw.comments || '', stops }));
+      st.active = 't1'; st.seq = 1;
+    }
+    return st;
+  };
+
+  const load = () => {
+    try { return migrate(JSON.parse(localStorage.getItem(STORE_KEY))); }
+    catch { return blank(); }
+  };
+  let state = load(), saveTimer = 0, warnedStorage = false;
+  const flush = () => {
+    clearTimeout(saveTimer);
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+    catch {                                                  // modo privado, almacenamiento lleno o bloqueado: avisa una sola vez
+      if (!warnedStorage) { warnedStorage = true; setTimeout(() => toast('Este navegador no deja guardar datos: lo que hagas se perderá al cerrar. Usa «Exportar todo» en Guardadas.'), 0); }
+    }
+  };
+  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); };
+  addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => document.hidden && flush());
+
+  /* ---------- Viajes: acceso y operaciones ---------- */
+  const cur = () => state.trips.find(t => t.id === state.active) || state.trips[0];
+  const tripName = (t, i = state.trips.indexOf(t)) => tripLabel(t, i);
+  const stopIn = (t, id) => t && t.stops.find(s => s.id === id);
+  const addTrip = extra => {
+    const prev = [...state.trips].reverse().find(x => x.kmEnd != null);                  // el km inicial continúa donde acabó el anterior
+    const t = mkTrip('t' + ++state.seq, { kmStart: prev ? prev.kmEnd : null, ...extra });
+    state.trips.push(t);
+    state.active = t.id;
+    return t;
+  };
+  // Fusiona paradas en un viaje (si ya existe, solo suma tipos). Devuelve cuántas son nuevas.
+  const addStops = (t, list) => {
+    let added = 0;
+    for (const n of list) {
+      const s = stopIn(t, n.id);
+      if (s) { for (const ty of n.types) if (!s.types.includes(ty)) s.types.push(ty); }
+      else { t.stops.push(n); added++; }
+    }
+    if (added) { t.done = false; t.end = 0; }
+    return added;
+  };
+
+  /* Notación de la hoja de rutas: «28 (V) + 19 (T)», «9+A3+12», «17 + 48 (V) + A0 + 31 (T)».
+     La etiqueta entre paréntesis se aplica a todas las tiendas sin etiqueta anteriores. */
+  const TYPE_RE = /RC|[CSVPFT]/g;
+  const parseStops = text => {
+    const stops = [], bad = [], seen = new Map();
+    let open = [];
+    for (const m of text.matchAll(/\(([^)]*)\)|([^\s,;+()\-]+)/g)) {
+      if (m[2]) {
+        const key = norm(m[2]);
+        if (!key) continue;
+        const e = byId.get(key);
+        if (!e) { bad.push(m[2]); continue; }
+        let s = seen.get(e.id);
+        if (!s) { s = newStop(e.id); seen.set(e.id, s); stops.push(s); }
+        open.push(s);
+      } else {
+        const types = normTypes(m[1].toUpperCase().match(TYPE_RE) || []);
+        for (const s of open) for (const t of types) if (!s.types.includes(t)) s.types.push(t);
+        open = [];
+      }
+    }
+    return { stops, bad };
+  };
+
+  // Aviso flotante, siempre visible (respeta las zonas seguras): el resultado de una acción nunca queda fuera de pantalla
+  let toastTimer = 0;
+  const toast = text => {
+    const el = $('toast');
+    clearTimeout(toastTimer);
+    el.textContent = text;
+    el.hidden = !text;
+    if (text) toastTimer = setTimeout(() => { el.hidden = true; }, Math.max(3500, text.length * 55));
+  };
+
+  const esc = s => s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const fmtTime = ms => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+
+  /* ---------- Tarjetas (se crean al mostrarse por primera vez) ---------- */
+  const tpl = $('tpl');
+  tpl.content.querySelector('.types').innerHTML =
+    TYPES.map(([t, icon, name]) => `<button type="button" class="btn chip" data-act="type" data-type="${t}" aria-pressed="false" title="${name}"><span class="ci">${icon}</span>${t}</button>`).join('') +
+    '<button type="button" class="btn chip cold" data-act="nevera" aria-pressed="false" title="Nevera"><span class="ci">🧊</span>Nev</button>';
+
+  const syncCard = node => {
+    const id = node.dataset.id, t = cur(), s = { types: [], ...stopIn(t, id) }, q = sel => node.querySelector(sel);
+    node.classList.toggle('is-done', !!s.done);
+    const done = q('.done'), n = nCars(s);
+    setOn(done, !!s.done);
+    done.lastElementChild.textContent = s.done ? 'Hecha' : 'Marcar hecha';
+    q('.car').value = n || '';
+    q('[data-act=dec]').disabled = !n;
+    for (const b of node.querySelectorAll('[data-type]')) setOn(b, s.types.includes(b.dataset.type));
+    setOn(q('.cold'), !!s.nevera);
+
+    // Botón «añadir» del Buscador
+    const add = q('.add'), inTrip = !!stopIn(t, id);
+    add.disabled = inTrip;
+    add.querySelector('use').setAttribute('href', inTrip ? '#i-check' : '#i-plus');
+    add.lastElementChild.textContent = t ? (inTrip ? 'En ' : 'Añadir a ') + tripName(t) : 'Añadir a un viaje';
+  };
+  const resync = () => { for (const e of entries) if (e.node) syncCard(e.node); };
+
+  const buildNode = ({ s, id }) => {
+    const node = tpl.content.firstElementChild.cloneNode(true), q = sel => node.querySelector(sel);
+    const { street, city } = splitAddress(s.address);
+    node.dataset.id = id;
+    q('.id').textContent = s.shop_id;
+    q('.name').textContent = title(s.shop_name.replace(/^demostore:\s*/i, ''));
+    q('.addr').textContent = street;
+    q('.city').textContent = city;
+
+    const opening = (s.opening || '').trim(), hours = q('.hours');
+    if (opening) { hours.lastElementChild.textContent = formatOpening(opening); hours.title = opening; }
+    else hours.remove();
+
+    const wifi = q('.wifi');
+    wifi.textContent = s.has_wifi ? 'Wi-Fi' : 'Sin Wi-Fi';
+    wifi.classList.toggle('on', s.has_wifi);
+
+    const coords = q('.coords');
+    coords.textContent = s.latitude.toFixed(5) + ', ' + s.longitude.toFixed(5);
+    coords.dataset.copy = s.latitude + ', ' + s.longitude;
+
+    const phone = (s.phone || '').trim(), call = q('.call');
+    if (phone) {
+      call.href = 'tel:' + phone.replace(/[^\d+]/g, '');
+      call.setAttribute('aria-label', 'Llamar al ' + fmtPhone(phone));
+      call.lastElementChild.textContent = fmtPhone(phone);
+    } else call.remove();
+
+    const map = q('.map');
+    map.href = mapsUrl(s.latitude, s.longitude);
+    if (IOS) { map.removeAttribute('target'); map.removeAttribute('rel'); }   // en iPhone abre Mapas directamente, sin pestaña extra
+    map.setAttribute('aria-label', 'Cómo llegar a ' + s.shop_name);
+
+    syncCard(node);
+    return node;
+  };
+  const nodeOf = e => e.node || (e.node = buildNode(e));
+
+  /* ---------- Referencias del DOM ---------- */
+  const list = $('list'), input = $('q'), clear = $('clear'), count = $('count'), empty = $('empty');
+  const idsInput = $('r-q'), msg = $('r-msg'), strip = $('trips'), tripUi = $('trip-ui'), kindPick = $('kind-pick');
+  const kmStartEl = $('km-start'), kmEndEl = $('km-end'), kmInfo = $('km-info');
+  const finishBar = $('finish-bar'), finish = $('finish'), dialog = $('dialog');
+  const planList = $('plan-list'), planBar = $('plan-bar'), stopsBar = $('stops'), libView = $('lib-view');
+  const tools = $('tools'), pager = $('pager'), pos = $('pos'), prev = $('prev'), next = $('next');
+  let mode = 'search', view = 'list', shown = 0;
+
+  /* ---------- Tipo de viaje: botones de creación y selector ---------- */
+  const kindBtns = attr => Object.entries(KINDS).map(([k, [ic, lb]]) => `<button type="button" class="btn big" ${attr}="${k}">${ic} ${lb}</button>`).join('');
+  const kindSeg = (name, value) => `<div class="seg" role="radiogroup" aria-label="Tipo de viaje">${Object.entries(KINDS).map(([k, [ic, lb]]) =>
+    `<label><input type="radio" name="${name}" value="${k}"${k === value ? ' checked' : ''}><span>${ic} ${lb}</span></label>`).join('')}</div>`;
+  kindPick.innerHTML = kindBtns('data-newkind');
+
+  /* ---------- Cabecera de Mi Ruta ---------- */
+  const renderTrips = () => {
+    const x = strip.scrollLeft, c = cur();
+    strip.innerHTML = state.trips.map((t, i) => {
+      const on = t === c, d = t.stops.filter(s => s.done).length;
+      return `<button type="button" class="trip${on ? ' is-on' : ''}${t.done ? ' is-done' : ''}" aria-pressed="${on}" data-trip="${t.id}">${kindIcon(t)}${esc(tripLabel(t, i))}<small>${t.done ? '✓' : d + '/' + t.stops.length}</small></button>`;
+    }).join('') + `<button type="button" class="trip new" data-act="new-trip" aria-expanded="${!kindPick.hidden}">＋ Viaje</button>`;
+    strip.scrollLeft = x;
+  };
+
+  const renderCount = () => {
+    const t = cur();
+    if (mode === 'route') {
+      const d = t ? t.stops.filter(s => s.done).length : 0;
+      count.textContent = t ? `${tripName(t)} · ${d}/${t.stops.length} paradas${t.done ? ' · terminado' : ''}` : 'Sin viajes';
+    } else {
+      count.textContent = (shown === entries.length ? `${entries.length} tiendas` : `${shown} ${shown === 1 ? 'resultado' : 'resultados'}`) +
+        (t ? ` · Viaje activo: ${tripName(t)}` : '');
+    }
+  };
+
+  const renderKm = t => {
+    const run = kmRun(t), bad = run != null && run < 0;
+    kmInfo.textContent = run == null ? '' : bad ? 'El km final es menor que el inicial.' : `Recorridos: ${fmtKm(run)}`;
+    kmInfo.hidden = !kmInfo.textContent;
+    kmInfo.classList.toggle('bad', bad);
+    kmEndEl.placeholder = t.kmStart != null ? String(t.kmStart) : '0';
+    const pill = $('kind-pill');
+    pill.hidden = t.kind === 'ruta';
+    pill.textContent = `${KINDS[t.kind][0]} Viaje interno · ${KINDS[t.kind][1].toLowerCase()}`;
+  };
+
+  const renderSummary = (t = cur()) => {
+    if (!t) return;
+    let cars = 0, fridges = 0, done = 0;
+    const used = new Set();
+    for (const s of t.stops) {
+      cars += nCars(s);
+      s.types.forEach(x => used.add(x));
+      if (s.nevera) fridges++;
+      if (s.done) done++;
+    }
+    const load = t.load.trim(), ended = t.done && t.end, has = t.stops.length > 0;
+    const dayKm = state.trips.reduce((n, x) => n + Math.max(0, kmRun(x) ?? 0), 0);
+    $('sum-done').textContent = `${done}/${t.stops.length}`;
+    $('sum-car').textContent = cars;
+    $('sum-typ').textContent = TYPES.filter(([k]) => used.has(k)).map(([k, icon]) => `${icon} ${k}`).join(', ') || '-';
+    $('sum-nev').textContent = fridges;
+    $('sum-day').textContent = dayKm ? fmtKm(dayKm) : '';
+    $('sum-load').textContent = load;
+    $('sum-end').textContent = ended ? fmtTime(t.end) : '';
+    $('sum-done-wrap').hidden = $('sum-car-wrap').hidden = $('sum-typ-wrap').hidden = !has;
+    $('sum-nev-wrap').hidden = !fridges;
+    $('sum-day-wrap').hidden = !dayKm;
+    $('sum-load-wrap').hidden = !load;
+    $('sum-end-wrap').hidden = !ended;
+    $('summary').hidden = !(has || load || ended || dayKm);
+  };
+
+  const renderRoute = () => {
+    const t = cur();
+    renderTrips();
+    renderCount();
+    renderStops();
+    tripUi.hidden = finishBar.hidden = !t;
+    if (!t) return;
+    renderSummary(t);
+    renderKm(t);
+    finish.textContent = t.done ? 'Reabrir viaje' : 'Terminar viaje';
+    // listo = todas las paradas hechas (o viaje interno) y km final indicado
+    const worth = t.stops.length > 0 || t.kind !== 'ruta';
+    finish.classList.toggle('is-ready', !t.done && worth && t.stops.every(s => s.done) && t.kmEnd != null);
+  };
+
+  const syncSettings = () => {
+    const t = cur();
+    if (!t) return;
+    $('t-name').value = t.name;
+    $('t-name').placeholder = tripLabel({ name: '', kind: t.kind }, state.trips.indexOf(t));
+    $('t-load').value = t.load;
+    $('t-kind').innerHTML = kindSeg('t-kind', t.kind);
+    $('t-note').value = t.note;
+    $('t-char').textContent = t.note.length;
+    kmStartEl.value = t.kmStart ?? '';
+    kmEndEl.value = t.kmEnd ?? '';
+    $('trip-more').open = !t.stops.length && t.kind === 'ruta';   // ruta vacía → lista para añadir tiendas (los internos no las necesitan)
+  };
+
+  /* ---------- Tira de paradas: los IDs del viaje, con su estado ---------- */
+  let curStop = -1;
+  const markCurrent = () => {
+    const i = mode === 'route' && view === 'slider' ? index() : -1, was = curStop;
+    curStop = i;
+    stopsBar.querySelector('.is-cur')?.classList.remove('is-cur');
+    const b = i >= 0 && stopsBar.children[i];
+    if (!b) return;
+    b.classList.add('is-cur');
+    if (i !== was) stopsBar.scrollTo({ left: b.offsetLeft - (stopsBar.clientWidth - b.offsetWidth) / 2, ...SCROLL });
+  };
+  const renderStops = () => {
+    const t = cur(), rows = t ? t.stops.filter(s => byId.has(s.id)) : [];
+    stopsBar.hidden = mode !== 'route' || !rows.length;
+    if (stopsBar.hidden) return;
+    const x = stopsBar.scrollLeft;
+    stopsBar.innerHTML = rows.map((s, i) =>
+      `<button type="button" class="sid${s.done ? ' is-done' : ''}" data-i="${i}" aria-label="Parada ${esc(byId.get(s.id).s.shop_id)}${s.done ? ', hecha' : ''}"><b>${esc(byId.get(s.id).s.shop_id)}</b><small>${esc(typeTag(s.types, '') || '·')}</small></button>`).join('');
+    stopsBar.scrollLeft = x;
+    markCurrent();
+  };
+
+  /* ---------- Vista «tienda a tienda» ---------- */
+  const step = () => list.children[1] ? list.children[1].offsetLeft - list.children[0].offsetLeft : list.clientWidth;
+  const index = () => Math.round(list.scrollLeft / step());
+  const updatePosition = () => {
+    const n = list.children.length, i = index();
+    pos.textContent = `${i + 1} / ${n}`;
+    prev.disabled = i <= 0;
+    next.disabled = i >= n - 1;
+    markCurrent();
+  };
+  const go = i => list.scrollTo({ left: Math.max(0, Math.min(i, list.children.length - 1)) * step(), ...SCROLL });
+
+  /* ---------- Render ---------- */
+  const render = () => {
+    list.hidden = planList.hidden = libView.hidden = $('load-view').hidden = true;
+    planBar.hidden = stopsBar.hidden = true;
+    if (mode === 'plan') { planList.hidden = false; return renderPlan(); }
+    if (mode === 'load') { tools.hidden = pager.hidden = finishBar.hidden = empty.hidden = true; $('load-view').hidden = false; return renderLoad(); }
+    if (mode === 'lib') { libView.hidden = false; tools.hidden = pager.hidden = finishBar.hidden = true; return renderLib(); }
+    list.hidden = false;
+    const route = mode === 'route', slider = route && view === 'slider', t = cur();
+    const res = route ? (t ? t.stops.map(s => byId.get(s.id)).filter(Boolean) : []) : search(input.value);
+    shown = res.length;
+
+    empty.textContent = route
+      ? (t ? (t.kind !== 'ruta' ? `Viaje interno de ${KINDS[t.kind][1].toLowerCase()}: no necesita tiendas. Indica los km y termínalo abajo.`
+                                   : 'Este viaje no tiene paradas. Abre «Añadir tiendas» arriba (ej. 28 (V) + 19 (T)) o usa «Añadir» en el Buscador.')
+           : 'Todavía no hay viajes. Pulsa «＋ Viaje» o carga el día desde la pestaña Plan.')
+      : `Sin resultados para «${input.value.trim()}»`;
+    empty.hidden = !!res.length;
+    clear.hidden = !input.value;
+
+    list.dataset.view = slider ? 'slider' : 'list';
+    list.replaceChildren(...res.map(nodeOf));
+    if (route) for (const n of list.children) syncCard(n);
+
+    tools.hidden = !(route && res.length);
+    pager.hidden = !(slider && res.length);
+    for (const b of $('switch').children) setOn(b, b.dataset.view === view);
+    if (slider && res.length) updatePosition();
+    if (route) renderRoute(); else { finishBar.hidden = true; renderCount(); }
+  };
+
+  const setMode = m => {
+    mode = m;
+    toast('');                                               // un aviso no sigue de una pestaña a otra
+    document.body.dataset.mode = m;
+    for (const t of $('tabs').children) { const on = t.dataset.mode === m; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; t.setAttribute('aria-controls', 'main'); }
+    $('pane-search').hidden = m !== 'search';
+    $('pane-route').hidden = m !== 'route';
+    $('pane-plan').hidden = m !== 'plan';
+    kindPick.hidden = true;
+    if (m === 'route') syncSettings();
+    else if (m === 'search') resync();
+    else if (m === 'plan') { editing = -1; $('plan-name').value = state.plan.name; planMsg(''); }
+    else if (m === 'lib') libMsg('');
+    render();
+  };
+
+  // Cambia de viaje activo (o lo recalcula tras crear/borrar) y vuelve a la primera tarjeta
+  const activate = id => {
+    state.active = id;
+    flush();
+    syncSettings();
+    render();
+    list.scrollLeft = 0;
+    if (view === 'slider') updatePosition();
+  };
+
+  /* ---------- Confirmación (con respaldo si <dialog> no está disponible) ---------- */
+  let onOk = null, onNo = null;
+  const ask = ({ title, text, ok, tone = 'danger', warn = false }, fn, no) => {
+    if (typeof dialog.showModal !== 'function') { if (confirm(`${title}\n\n${text}`)) fn(); else no?.(); return; }
+    $('dlg-title').textContent = title;
+    $('dlg-text').textContent = text;
+    $('dlg-warn').hidden = !warn;
+    const okBtn = $('dlg-ok');
+    okBtn.textContent = ok;
+    okBtn.className = 'btn ' + (tone === 'danger' ? 'btn-danger-solid' : 'btn-accent');
+    onOk = fn; onNo = no;
+    dialog.returnValue = '';
+    dialog.showModal();
+  };
+  dialog.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b || e.target === dialog) dialog.close(b ? b.value : '');
+  });
+  dialog.addEventListener('close', () => {
+    const fn = onOk, no = onNo;
+    onOk = onNo = null;
+    if (dialog.returnValue === 'ok') fn?.(); else no?.();
+  });
+
+  /* ---------- Plan semanal: plantillas por día y turno ---------- */
+  const DAYS = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const SHIFTS = { M: 'Mañana', T: 'Tarde' };
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const planItems = (key = state.plan.day + state.plan.shift) => state.plan.t[key] || [];
+  const hasPlan = () => Object.values(state.plan.t).some(a => a.length);
+  const planLabel = () => `${DAYS[state.plan.day]} · ${SHIFTS[state.plan.shift]}`;
+  const snap = t => toPlan(t);
+  const toPlan = ({ name = '', load = '', note = '', kind, nev, stops = [] }) => ({ name, load, note, kind: kindOf({ kind, nev }), stops: stops.map(s => ({ id: s.id, types: [...s.types] })) });
+
+  // Inverso de parseStops: agrupa tiendas contiguas con los mismos tipos → «17 + 48 (V) + A0 + 31 (T)».
+  // Un grupo sin tipos seguido de otro con tipos lleva «()» para que no herede la etiqueta siguiente.
+  const fmtStops = stops => {
+    const groups = [];
+    for (const s of stops) {
+      const k = typeTag(s.types), g = groups[groups.length - 1], label = (byId.get(s.id)?.idNum ?? s.id).toUpperCase();
+      if (g && g.k === k) g.ids.push(label); else groups.push({ k, ids: [label] });
+    }
+    return groups.map((g, i) => g.ids.join(' + ') + (g.k ? ` (${g.k})` : i < groups.length - 1 ? ' ()' : '')).join(' + ');
+  };
+
+  // Ejemplo: la hoja de la Ruta 9 (Vilafortuny), turno de tarde
+  const BASE = '9+A3+12+81+44+2+21+42+75+71';
+  const EXAMPLE = {
+    name: 'Vilafortuny (TGN) Nº 9 · 5549 MPN',
+    trips: {
+      '1T': [{ l: '14:30h · Carne', s: BASE }, { s: '28 (V) + 19 (T)' }, { s: '44 (S+V)' }],
+      '2T': [{ l: 'Hielo + Carne', s: BASE }, { s: '48 (S+C)' }, { s: '17 + 48 (V) + A0 + 31 (T)' }, { s: '44 (S+V)' }],
+      '3T': [{ l: 'Hielo + Carne', s: BASE }, { s: '71 (S)' }, { s: '48 (S+C)' }, { s: '48 (V) + 17 (V) + 57 + 47 (F)' }, { kind: 'neveras' }],
+      '4T': [{ l: '14:30h · Carne', s: BASE }, { s: '28 (V) + 19 (T)' }, { s: '44 (S+V)' }],
+      '5T': [{ l: '14:30h · Carne', s: BASE }, { s: '19 (T)', note: 'OJO PESCADO' }, { s: '44 (S+V)' }, { kind: 'neveras' }]
+    }
+  };
+
+  let editing = -1, pickPlan = false;                        // plantilla en edición (-2 = nueva) · selector de tipo abierto
+  const planMsg = text => toast(text);
+  const planCount = () => {
+    const p = state.plan;
+    count.textContent = `${p.name.trim() ? p.name.trim() + ' · ' : ''}${planLabel()} · ${plural(planItems().length, 'viaje', 'viajes')}`;
+  };
+
+  const cardHtml = (pt, i, n) => `<li class="card ptrip" data-i="${i}">
+      <div class="top"><span class="id">${i + 1}</span><h2 class="name">${kindIcon(pt)}${esc(tripLabel(pt, i))}</h2></div>
+      ${pt.load ? `<p class="hours"><svg class="icon"><use href="#i-clock"/></svg><span>${esc(pt.load)}</span></p>` : ''}
+      <p class="pstops${pt.stops.length ? '' : ' muted'}">${pt.stops.length ? esc(fmtStops(pt.stops)) : kindOf(pt) === 'ruta' ? 'Sin tiendas' : 'Viaje interno'}</p>
+      ${pt.note ? `<p class="muted">📝 ${esc(pt.note)}</p>` : ''}
+      <div class="actions">
+        <button type="button" class="btn grow" data-pact="edit">Editar</button>
+        <button type="button" class="btn sq" data-pact="up" aria-label="Subir"${i ? '' : ' disabled'}>↑</button>
+        <button type="button" class="btn sq" data-pact="down" aria-label="Bajar"${i < n - 1 ? '' : ' disabled'}>↓</button>
+        <button type="button" class="btn sq" data-pact="del" aria-label="Borrar viaje"><svg class="icon"><use href="#i-trash"/></svg></button>
+      </div>
+    </li>`;
+
+  const editorHtml = (pt, i) => `<li class="card ptrip" data-i="${i}">
+      <form class="stack" data-pform autocomplete="off">
+        <input class="field" name="name" type="text" maxlength="40" aria-label="Nombre del viaje" placeholder="Nombre (${tripLabel({ name: '', kind: kindOf(pt) }, i < 0 ? planItems().length : i)})" value="${esc(pt.name)}">
+        <input class="field" name="load" type="text" maxlength="80" aria-label="Carga en la central" placeholder="Carga: 14:30h · Hielo + Carne" value="${esc(pt.load)}">
+        <input class="field" name="stops" type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="Tiendas del viaje" placeholder="Tiendas: 28 (V) + 19 (T)" value="${esc(fmtStops(pt.stops))}">
+        <p class="muted hint">(T) = S+V+C+P · (F) = P+V+C</p>
+        ${kindSeg('kind', kindOf(pt))}
+        <input class="field" name="note" type="text" maxlength="400" aria-label="Nota del viaje" placeholder="Nota (ej. OJO PESCADO)" value="${esc(pt.note)}">
+        <p class="muted" role="status" data-pmsg hidden></p>
+        <div class="btn-row">
+          <button type="button" class="btn" data-pact="cancel">Cancelar</button>
+          <button type="submit" class="btn btn-accent">Guardar</button>
+        </div>
+      </form>
+    </li>`;
+
+  const renderPlan = () => {
+    const p = state.plan, items = planItems(), x = $('plan-days').scrollLeft;
+    $('plan-days').innerHTML = [1, 2, 3, 4, 5, 6].map(d => {
+      const n = planItems(d + 'M').length + planItems(d + 'T').length;
+      return `<button type="button" class="trip${d === p.day ? ' is-on' : ''}" aria-pressed="${d === p.day}" data-day="${d}">${DAYS[d].slice(0, 3)}${n ? `<small>${n}</small>` : ''}</button>`;
+    }).join('');
+    $('plan-days').scrollLeft = x;
+    for (const b of $('plan-shift').children) setOn(b, b.dataset.shift === p.shift);
+    planCount();
+
+    planList.innerHTML = items.map((pt, i) => i === editing ? editorHtml(pt, i) : cardHtml(pt, i, items.length)).join('') +
+      (editing === -2 ? editorHtml(toPlan({}), -2)
+        : pickPlan ? `<li><p class="sec">Nuevo viaje</p><div class="kindpick">${kindBtns('data-pnew')}</div></li>`
+        : '<li><button type="button" class="btn btn-ghost" data-pact="new">＋ Añadir viaje</button></li>');
+    empty.textContent = `Sin viajes planificados para ${planLabel()}. Añade uno, o guarda tu Mi Ruta actual como plantilla desde «Ajustes del plan».`;
+    empty.hidden = !!items.length || editing === -2;
+    planBar.hidden = !items.length;
+    tools.hidden = pager.hidden = finishBar.hidden = true;
+  };
+
+  // Plantilla → viajes reales de Mi Ruta (con los estados a cero)
+  const loadPlan = replace => {
+    const items = planItems();
+    if (!items.length) return;
+    if (replace) { state.trips = []; state.active = ''; }
+    const first = items.map((pt, i) => addTrip({ ...toPlan(pt), stops: pt.stops.map(s => newStop(s.id, [...s.types])), ...(i ? { kmStart: null } : {}) }))[0];
+    flush(); resync(); setMode('route'); activate(first.id);
+  };
+
+  /* ---------- Rutas guardadas, exportar e importar ----------
+     lib = [ { id, kind: 'route'|'plan', name, at, data } ]  en localStorage (clave aparte).
+     Cada archivo exportado: { app: 'buskplu', v: 1, kind: 'route'|'plan'|'backup', … } */
+  const LIB_KEY = 'buscaPlusLib', NOSPACE = 'No se pudo guardar: el almacenamiento del navegador está lleno.';
+  const str = (v, n) => String(v ?? '').slice(0, n);
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const newLibId = () => 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  // Todo lo que llega de un archivo o de localStorage se sanea: IDs conocidos, tipos válidos, longitudes acotadas
+  const cleanStops = (arr, full) => (Array.isArray(arr) ? arr : []).slice(0, 200).flatMap(s => {
+    const e = byId.get(norm(String(s?.id ?? '')));
+    if (!e) return [];
+    const types = normTypes(s.types);
+    return [full ? { id: e.id, types, carros: Math.max(0, Math.min(99, parseInt(s.carros) || 0)), nevera: !!s.nevera, done: !!s.done } : { id: e.id, types }];
+  });
+  const cleanTrip = (t, full) => ({
+    name: str(t?.name, 40), load: str(t?.load, 80), note: str(t?.note, 400), kind: kindOf(t),
+    ...(full ? { done: !!t?.done, end: Number(t?.end) || 0, kmStart: toKm(t?.kmStart), kmEnd: toKm(t?.kmEnd) } : {}),
+    stops: cleanStops(t?.stops, full)
+  });
+  const cleanRoute = d => ({ trips: (Array.isArray(d?.trips) ? d.trips : []).slice(0, 50).map(t => cleanTrip(t, true)) });
+  const cleanPlanData = d => {
+    const t = {};
+    for (const [k, v] of Object.entries(d?.t && typeof d.t === 'object' ? d.t : {})) {
+      if (/^[1-6][MT]$/.test(k) && Array.isArray(v)) t[k] = v.slice(0, 30).map(p => cleanTrip(p, false));
+    }
+    return { name: str(d?.name, 60), t };
+  };
+  const cleanItem = it => {
+    if (!it || (it.kind !== 'route' && it.kind !== 'plan')) return null;
+    return {
+      id: str(it.id, 24) || newLibId(), kind: it.kind, name: str(it.name, 60).trim() || 'Sin nombre', at: Number(it.at) || Date.now(),
+      data: it.kind === 'route' ? cleanRoute(it.data) : cleanPlanData(it.data)
+    };
+  };
+
+  let lib = (() => {
+    try { const r = JSON.parse(localStorage.getItem(LIB_KEY)); return Array.isArray(r) ? r.map(cleanItem).filter(Boolean) : []; }
+    catch { return []; }
+  })();
+  const libFlush = () => { try { localStorage.setItem(LIB_KEY, JSON.stringify(lib)); return true; } catch { return false; } };
+  const libMsg = text => toast(text);
+  const addItem = (kind, name, data, at = Date.now()) => {
+    lib.unshift({ id: newLibId(), kind, name, at, data });
+    if (libFlush()) return true;
+    lib.shift();
+    return false;
+  };
+
+  const defaultName = () => {
+    const s = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' }).replace(',', '');
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  };
+  const itemMeta = it => {
+    const when = new Date(it.at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ' · ' + fmtTime(it.at);
+    if (it.kind === 'route') {
+      const stops = it.data.trips.reduce((n, t) => n + t.stops.length, 0);
+      return `${when} · ${plural(it.data.trips.length, 'viaje', 'viajes')} · ${plural(stops, 'parada', 'paradas')}`;
+    }
+    return `${when} · ${plural(Object.values(it.data.t).reduce((n, v) => n + v.length, 0), 'viaje planificado', 'viajes planificados')}`;
+  };
+
+  const renderLib = () => {
+    count.textContent = `Guardadas · ${lib.length}`;
+    $('lib-list').innerHTML = lib.map(it => `<li class="card" data-id="${esc(it.id)}">
+      <div class="top"><span class="lib-kind" aria-hidden="true">${it.kind === 'route' ? '🚚' : '📅'}</span>
+        <div class="grow"><h2 class="name">${esc(it.name)}</h2><p class="muted">${esc(itemMeta(it))}</p></div></div>
+      <div class="actions">
+        <button type="button" class="btn btn-accent grow" data-lact="load">Cargar</button>
+        <button type="button" class="btn" data-lact="export">Exportar</button>
+        <button type="button" class="btn sq" data-lact="del" aria-label="Borrar «${esc(it.name)}»"><svg class="icon"><use href="#i-trash"/></svg></button>
+      </div></li>`).join('');
+    $('lib-empty').hidden = !!lib.length;
+    $('lib-name').placeholder = defaultName();
+  };
+
+  // Guardada → Mi Ruta / Plan (confirma antes de pisar lo que haya)
+  const useItem = it => {
+    if (it.kind === 'route') {
+      const apply = () => {
+        state.trips = it.data.trips.map(t => mkTrip('t' + ++state.seq, clone(t)));
+        state.active = state.trips[0]?.id || '';
+        flush(); resync(); setMode('route');
+        if (state.active) activate(state.active);
+      };
+      if (!state.trips.length) return apply();
+      return ask({
+        title: '¿Reemplazar Mi Ruta?',
+        text: `Mi Ruta tiene ${plural(state.trips.length, 'viaje', 'viajes')}. Se sustituirá por «${it.name}».`,
+        ok: 'Sí, cargar', warn: true
+      }, apply);
+    }
+    const apply = () => { state.plan.name = it.data.name; state.plan.t = clone(it.data.t); flush(); setMode('plan'); };
+    if (!hasPlan()) return apply();
+    ask({ title: '¿Reemplazar el plan?', text: `El plan actual se sustituirá por «${it.name}».`, ok: 'Sí, cargar' }, apply);
+  };
+
+  // Exportar: hoja para compartir en móvil (Archivos, AirDrop, WhatsApp…) y descarga directa en el resto
+  const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'ruta';
+  const download = file => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  const sendFile = (name, obj) => {
+    // text/plain: las hojas de compartir de iOS/Android lo admiten siempre (application/json a veces se rechaza)
+    const file = new File([JSON.stringify(obj, null, 1)], name, { type: 'text/plain' });
+    if (navigator.maxTouchPoints > 1 && navigator.canShare?.({ files: [file] })) {
+      navigator.share({ files: [file], title: name })
+        .then(() => toast('Listo. Si lo guardaste en Archivos, impórtalo desde «Importar archivo».'))
+        .catch(e => {
+          if (e.name === 'AbortError') return;                           // el usuario cerró la hoja
+          download(file);
+          toast('No se pudo abrir la hoja de compartir. Si no aparece el archivo, usa «Copiar la copia como texto».');
+        });
+    } else {
+      download(file);
+      toast(`Archivo «${name}» generado. Si no aparece en Descargas, usa «Copiar la copia como texto».`);
+    }
+  };
+  const itemFile = it => ({ app: 'buskplu', v: 1, kind: it.kind, name: it.name, at: it.at, data: it.data });
+
+  // Restaurar una copia completa: sustituye Mi Ruta, Plan y Guardadas
+  const restore = d => {
+    const s = d.state || {}, trips = Array.isArray(s.trips) ? s.trips : [];
+    const ai = trips.findIndex(t => t?.id === s.active);
+    state = blank();
+    state.trips = cleanRoute({ trips }).trips.map(t => mkTrip('t' + ++state.seq, t));
+    state.active = (state.trips[Math.max(0, ai)] || {}).id || '';
+    Object.assign(state.plan, cleanPlanData(s.plan));
+    lib = (Array.isArray(d.lib) ? d.lib : []).slice(0, 100).map(cleanItem).filter(Boolean);
+    const saved = libFlush();
+    flush(); resync(); renderLib();
+    libMsg(`Copia restaurada: ${plural(state.trips.length, 'viaje', 'viajes')} en Mi Ruta y ${plural(lib.length, 'guardada', 'guardadas')}.${saved ? '' : ' ' + NOSPACE}`);
+  };
+  const readText = f => f.text ? f.text() : new Response(f).text();
+
+  /* ---------- Eventos (delegados) ---------- */
+  $('tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) setMode(t.dataset.mode); });
+  $('tabs').addEventListener('keydown', e => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d && e.key !== 'Home' && e.key !== 'End') return;
+    const ts = [...$('tabs').children], i = ts.indexOf(document.activeElement); if (i < 0) return;
+    e.preventDefault();
+    const n = e.key === 'Home' ? ts[0] : e.key === 'End' ? ts[ts.length - 1] : ts[(i + d + ts.length) % ts.length];
+    n.focus(); setMode(n.dataset.mode);
+  });
+  [...$('tabs').children].forEach(t => { t.tabIndex = t.getAttribute('aria-selected') === 'true' ? 0 : -1; });
+
+  strip.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.act === 'new-trip') { kindPick.hidden = !kindPick.hidden; renderTrips(); }   // abre/cierra el selector de tipo
+    else if (b.dataset.trip) activate(b.dataset.trip);
+  });
+  kindPick.addEventListener('click', e => {
+    const b = e.target.closest('[data-newkind]');
+    if (!b) return;
+    kindPick.hidden = true;
+    addTrip({ kind: b.dataset.newkind });
+    activate(state.active);
+    strip.scrollLeft = strip.scrollWidth;
+  });
+
+  // Copiar al portapapeles: la Clipboard API solo existe en HTTPS; en el resto (o si falla) se usa execCommand
+  const copyText = async text => {
+    try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return true; } } catch { /* sigue con el respaldo */ }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+    document.body.append(ta);
+    ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { /* sin permiso */ }
+    ta.remove();
+    return ok;
+  };
+  const copyCoords = async btn => {
+    if (btn.disabled) return;
+    if (!await copyText(btn.dataset.copy)) return toast('No se pudieron copiar las coordenadas.');
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Copiado';
+    setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 1200);
+  };
+
+  list.addEventListener('click', e => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act, card = btn.closest('.card'), id = card.dataset.id;
+    if (act === 'copy') return copyCoords(btn);
+
+    if (act === 'more') {                                  // detalles de la tienda (dirección, horario, coordenadas…)
+      const open = card.classList.toggle('show-info');
+      btn.setAttribute('aria-expanded', open);
+      btn.textContent = open ? 'Ocultar detalles ▴' : 'Detalles ▾';
+      return;
+    }
+    if (act === 'add') {                                   // Buscador → añade al viaje activo (lo crea si no hay)
+      addStops(cur() || addTrip(), [newStop(id)]);
+      save(); syncCard(card); renderCount();
+      return;
+    }
+
+    const t = cur(), s = stopIn(t, id);
+    if (!s) return;
+    if (act === 'remove') { t.stops.splice(t.stops.indexOf(s), 1); save(); render(); return; }
+    if (act === 'type') { const k = btn.dataset.type; s.types = s.types.includes(k) ? s.types.filter(x => x !== k) : [...s.types, k]; }
+    else if (act === 'inc' || act === 'dec') s.carros = Math.max(0, Math.min(99, nCars(s) + (act === 'inc' ? 1 : -1)));
+    else if (act === 'nevera') s.nevera = !s.nevera;
+    else if (act === 'done') s.done = !s.done;
+    save(); syncCard(card); renderRoute();
+    if (act === 'done' && s.done && view === 'slider') requestAnimationFrame(() => go([...list.children].indexOf(card) + 1));
+  });
+
+  list.addEventListener('input', e => {
+    if (!e.target.matches('.car')) return;
+    const card = e.target.closest('.card'), s = stopIn(cur(), card.dataset.id);
+    if (!s) return;
+    const n = Math.min(99, parseInt(e.target.value.replace(/\D/g, '')) || 0), txt = n ? String(n) : '';
+    if (e.target.value !== txt) e.target.value = txt;
+    s.carros = n;
+    card.querySelector('[data-act=dec]').disabled = !n;
+    save(); renderSummary();
+  });
+  // al tocar el número se selecciona entero: escribir lo reemplaza
+  list.addEventListener('focusin', e => {
+    if (e.target.matches('.car')) requestAnimationFrame(() => e.target.setSelectionRange(0, e.target.value.length));
+  });
+
+  stopsBar.addEventListener('click', e => {
+    const b = e.target.closest('[data-i]');
+    if (!b) return;
+    const i = +b.dataset.i;
+    if (view === 'slider') go(i); else list.children[i]?.scrollIntoView({ block: 'center', ...SCROLL });
+  });
+
+  let ticking = 0;
+  list.addEventListener('scroll', () => {
+    if (list.dataset.view !== 'slider' || ticking) return;
+    ticking = requestAnimationFrame(() => { ticking = 0; updatePosition(); });
+  }, { passive: true });
+  prev.addEventListener('click', () => go(index() - 1));
+  next.addEventListener('click', () => go(index() + 1));
+
+  $('switch').addEventListener('click', e => {
+    const b = e.target.closest('[data-view]');
+    if (!b) return;
+    view = b.dataset.view;
+    render();
+    if (view === 'slider') requestAnimationFrame(() => go(0));
+  });
+
+  /* Añadir tiendas al viaje activo con la notación de la hoja */
+  $('r-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const t = cur();
+    if (!t) return;
+    const { stops, bad } = parseStops(idsInput.value);
+    addStops(t, stops);
+    idsInput.value = bad.join(', ');                       // deja solo lo que no se reconoció, para corregirlo
+    msg.textContent = bad.length ? `No encuentro: ${bad.join(', ')}` : stops.length ? '' : 'Escribe IDs de tienda, por ejemplo 28 (V) + 19 (T).';
+    msg.hidden = !msg.textContent;
+    save(); render();
+  });
+  idsInput.addEventListener('input', () => { msg.hidden = true; });
+
+  /* Ajustes del viaje */
+  const edit = fn => e => { const t = cur(); if (!t) return; fn(t, e.target); save(); renderRoute(); };
+  $('t-name').addEventListener('input', edit((t, el) => { t.name = el.value; }));
+  $('t-load').addEventListener('input', edit((t, el) => { t.load = el.value; }));
+  $('t-kind').addEventListener('change', e => {
+    const t = cur();
+    if (!t) return;
+    t.kind = kindOf({ kind: e.target.value });
+    $('t-name').placeholder = tripLabel({ name: '', kind: t.kind }, state.trips.indexOf(t));
+    save(); render();
+  });
+  // km: solo dígitos (máx. 7), como en el cuentakilómetros
+  const kmInput = key => e => {
+    const t = cur();
+    if (!t) return;
+    const d = e.target.value.replace(/\D/g, '').slice(0, 7);
+    if (e.target.value !== d) e.target.value = d;
+    t[key] = d ? +d : null;
+    save(); renderRoute();
+  };
+  kmStartEl.addEventListener('input', kmInput('kmStart'));
+  kmEndEl.addEventListener('input', kmInput('kmEnd'));
+  for (const el of [kmStartEl, kmEndEl]) el.addEventListener('focusin', () => requestAnimationFrame(() => el.setSelectionRange(0, el.value.length)));
+  $('t-note').addEventListener('input', edit((t, el) => { t.note = el.value; $('t-char').textContent = el.value.length; }));
+
+  $('t-dup').addEventListener('click', () => {
+    const t = cur();
+    if (!t) return;
+    const c = mkTrip('t' + ++state.seq, {
+      name: t.name && t.name + ' (copia)', load: t.load, note: t.note, kind: t.kind,
+      stops: t.stops.map(s => newStop(s.id, [...s.types]))
+    });
+    state.trips.splice(state.trips.indexOf(t) + 1, 0, c);
+    activate(c.id);
+  });
+
+  $('t-del').addEventListener('click', () => {
+    const t = cur();
+    if (!t) return;
+    ask({ title: `¿Borrar «${tripName(t)}»?`, text: 'Se eliminarán sus paradas, notas y estados.', ok: 'Sí, borrar' }, () => {
+      const i = state.trips.indexOf(t);
+      state.trips.splice(i, 1);
+      activate((state.trips[i] || state.trips[i - 1] || {}).id || '');
+    });
+  });
+
+  $('clear-open').addEventListener('click', () => ask({
+    title: '¿Borrar toda la ruta?',
+    text: 'Se eliminarán todos los viajes, sus tiendas, notas y estados.',
+    ok: 'Sí, borrar', warn: true
+  }, () => {
+    state = { ...blank(), plan: state.plan };                // el plan semanal se conserva
+    flush(); resync(); render();
+  }));
+
+  /* Terminar / reabrir viaje */
+  const endTrip = t => {
+    t.done = true; t.end = Date.now();
+    const i = state.trips.indexOf(t);
+    const nxt = state.trips.slice(i + 1).find(x => !x.done) || state.trips.find(x => !x.done);
+    const after = state.trips.slice(i + 1).find(x => !x.done);
+    if (after && after.kmStart == null && t.kmEnd != null) after.kmStart = t.kmEnd;      // el siguiente arranca donde acabó este
+    activate(nxt ? nxt.id : t.id);
+    scrollTo({ top: 0, ...SCROLL });
+  };
+  finish.addEventListener('click', () => {
+    const t = cur();
+    if (!t) return;
+    if (t.done) { t.done = false; t.end = 0; flush(); render(); return; }
+    const pending = t.stops.filter(s => !s.done).length, run = kmRun(t), issues = [];
+    if (pending) issues.push(`Quedan ${plural(pending, 'parada', 'paradas')} sin marcar como realizadas.`);
+    if (t.kmStart == null) issues.push('Faltan los km iniciales.');
+    if (t.kmEnd == null) issues.push('Faltan los km finales.');
+    else if (run < 0) issues.push('El km final es menor que el inicial.');
+    if (!issues.length) return endTrip(t);
+    ask({ title: '¿Terminar el viaje?', text: issues.join(' '), ok: 'Sí, terminar', tone: 'accent' }, () => endTrip(t), () => {
+      const el = t.kmEnd == null || run < 0 ? kmEndEl : t.kmStart == null ? kmStartEl : null;     // al cancelar, lleva al km que falta
+      if (el) { el.scrollIntoView({ block: 'center', ...SCROLL }); el.focus(); }
+    });
+  });
+
+  /* Plan semanal */
+  $('plan-days').addEventListener('click', e => {
+    const b = e.target.closest('[data-day]');
+    if (!b) return;
+    state.plan.day = +b.dataset.day; editing = -1; pickPlan = false; planMsg(''); save(); renderPlan();
+  });
+  $('plan-shift').addEventListener('click', e => {
+    const b = e.target.closest('[data-shift]');
+    if (!b) return;
+    state.plan.shift = b.dataset.shift; editing = -1; pickPlan = false; planMsg(''); save(); renderPlan();
+  });
+
+  planList.addEventListener('click', e => {
+    const pn = e.target.closest('[data-pnew]');
+    if (pn) {                                              // elegir el tipo del viaje nuevo: los internos se añaden al instante
+      const k = pn.dataset.pnew;
+      pickPlan = false;
+      if (k === 'ruta') editing = -2;
+      else { const key = state.plan.day + state.plan.shift; (state.plan.t[key] || (state.plan.t[key] = [])).push(toPlan({ kind: k })); save(); }
+      renderPlan();
+      if (k === 'ruta') planList.querySelector('[name=stops]')?.focus();
+      return;
+    }
+    const b = e.target.closest('[data-pact]');
+    if (!b) return;
+    const act = b.dataset.pact, i = +b.closest('li').dataset.i, items = planItems();
+    if (act === 'new') pickPlan = !pickPlan;
+    else if (act === 'edit') { editing = i; pickPlan = false; }
+    else if (act === 'cancel') editing = -1;
+    else if (act === 'up' || act === 'down') {
+      const j = i + (act === 'up' ? -1 : 1);
+      [items[i], items[j]] = [items[j], items[i]];
+      editing = -1; save();
+    } else if (act === 'del') {
+      const pt = items[i];
+      return ask({ title: `¿Borrar «${tripLabel(pt, i)}»?`, text: `Se quitará de ${planLabel()}. Mi Ruta no se toca.`, ok: 'Sí, borrar' }, () => {
+        items.splice(i, 1); editing = -1; save(); renderPlan();
+      });
+    }
+    renderPlan();
+    if (act === 'edit') planList.querySelector('[name=stops]')?.focus();
+  });
+
+  planList.addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target, v = n => f.querySelector(`[name=${n}]`), msgEl = f.querySelector('[data-pmsg]');
+    const { stops, bad } = parseStops(v('stops').value);
+    if (bad.length) { msgEl.textContent = `No encuentro: ${bad.join(', ')}`; msgEl.hidden = false; return; }
+    const pt = toPlan({ name: v('name').value.trim(), load: v('load').value.trim(), note: v('note').value.trim(), kind: f.querySelector('[name=kind]:checked')?.value, stops });
+    const key = state.plan.day + state.plan.shift, arr = state.plan.t[key] || (state.plan.t[key] = []);
+    if (editing === -2) arr.push(pt); else arr[editing] = pt;
+    editing = -1; save(); renderPlan();
+  });
+
+  $('plan-load').addEventListener('click', () => {
+    const n = state.trips.length, m = planItems().length;
+    if (!n) return loadPlan(true);
+    ask({
+      title: '¿Reemplazar Mi Ruta?',
+      text: `Mi Ruta tiene ${plural(n, 'viaje', 'viajes')}. Se sustituirán por ${plural(m, 'viaje', 'viajes')} de ${planLabel()}.`,
+      ok: 'Sí, reemplazar', warn: true
+    }, () => loadPlan(true));
+  });
+  $('plan-append').addEventListener('click', () => loadPlan(false));
+
+  $('plan-name').addEventListener('input', e => { state.plan.name = e.target.value; save(); planCount(); });
+
+  $('plan-save').addEventListener('click', () => {
+    if (!state.trips.length) return planMsg('Mi Ruta está vacía: no hay nada que guardar.');
+    const doSave = () => {
+      state.plan.t[state.plan.day + state.plan.shift] = state.trips.map(snap);
+      editing = -1; save(); renderPlan();
+      planMsg(`Guardado en ${planLabel()}: ${plural(state.trips.length, 'viaje', 'viajes')}.`);
+    }, n = planItems().length;
+    if (!n) return doSave();
+    ask({ title: `¿Sustituir ${planLabel()}?`, text: `Ya tiene ${plural(n, 'viaje planificado', 'viajes planificados')}. Se sustituirán por los de Mi Ruta.`, ok: 'Sí, sustituir' }, doSave);
+  });
+
+  $('plan-example').addEventListener('click', () => {
+    const apply = () => {
+      state.plan.name = EXAMPLE.name;
+      state.plan.t = {};
+      for (const [key, trips] of Object.entries(EXAMPLE.trips)) {
+        state.plan.t[key] = trips.map(x => toPlan({ load: x.l, note: x.note, kind: x.kind, stops: parseStops(x.s || '').stops }));
+      }
+      $('plan-name').value = EXAMPLE.name;
+      editing = -1; save(); renderPlan();
+      planMsg('Ejemplo cargado (lunes a viernes, tarde). Edítalo a tu gusto.');
+    };
+    if (hasPlan()) ask({ title: '¿Cargar el ejemplo?', text: 'Sustituirá el plan actual.', ok: 'Sí, cargar' }, apply);
+    else apply();
+  });
+
+  $('plan-clear').addEventListener('click', () => ask({
+    title: '¿Borrar todo el plan?',
+    text: 'Se eliminarán las plantillas de todos los días y turnos. Mi Ruta no se toca.',
+    ok: 'Sí, borrar'
+  }, () => { state.plan.t = {}; editing = -1; save(); renderPlan(); planMsg(''); }));
+
+  /* Guardadas */
+  const nameOr = fallback => $('lib-name').value.trim() || fallback;
+  const saved = (ok, name) => { libMsg(ok ? `Guardada «${name}».` : NOSPACE); if (ok) $('lib-name').value = ''; renderLib(); };
+  $('lib-save-route').addEventListener('click', () => {
+    if (!state.trips.length) return libMsg('Mi Ruta está vacía: no hay nada que guardar.');
+    const name = nameOr(defaultName());
+    saved(addItem('route', name, cleanRoute({ trips: state.trips })), name);
+  });
+  $('lib-save-plan').addEventListener('click', () => {
+    if (!hasPlan()) return libMsg('El plan está vacío: no hay nada que guardar.');
+    const name = nameOr(state.plan.name.trim() || 'Plan semanal');
+    saved(addItem('plan', name, cleanPlanData(state.plan)), name);
+  });
+
+  $('lib-list').addEventListener('click', e => {
+    const b = e.target.closest('[data-lact]');
+    if (!b) return;
+    const it = lib.find(x => x.id === b.closest('li').dataset.id);
+    if (!it) return;
+    const act = b.dataset.lact;
+    if (act === 'load') useItem(it);
+    else if (act === 'export') sendFile(`buskplu-${it.kind === 'route' ? 'ruta' : 'plan'}-${slug(it.name)}.json`, itemFile(it));
+    else if (act === 'del') ask({
+      title: `¿Borrar «${it.name}»?`,
+      text: 'Se quitará de las guardadas de este dispositivo. Si ya la exportaste, el archivo no se toca.',
+      ok: 'Sí, borrar'
+    }, () => { lib = lib.filter(x => x !== it); libFlush(); libMsg(''); renderLib(); });
+  });
+
+  const backupFile = () => ({ app: 'buskplu', v: 1, kind: 'backup', at: Date.now(), state: { trips: state.trips, active: state.active, plan: state.plan }, lib });
+  $('lib-export').addEventListener('click', () => sendFile(`buskplu-copia-${new Date().toISOString().slice(0, 10)}.json`, backupFile()));
+
+  // Copiar la copia como texto (para pegarla en Notas, un mensaje…); si el portapapeles falla, queda seleccionada en el cuadro
+  $('lib-copy').addEventListener('click', async () => {
+    const text = JSON.stringify(backupFile()), box = $('lib-paste');
+    if (await copyText(text)) return toast('Copia copiada. Pégala en Notas o en un mensaje; para restaurarla, pégala aquí abajo.');
+    box.value = text;
+    box.focus(); box.select();
+    toast('No se pudo copiar solo: el texto está seleccionado, cópialo a mano.');
+  });
+
+  // Importar (archivo o texto pegado): una única vía
+  const importText = text => {
+    let d;
+    try { d = JSON.parse(text); } catch { toast('No se pudo leer: no es un JSON válido.'); return false; }
+    if (!d || d.app !== 'buskplu') { toast('Esto no es una copia de BuskPlu.'); return false; }
+    if (d.kind === 'route' || d.kind === 'plan') {
+      const it = cleanItem(d);
+      toast(addItem(it.kind, it.name, it.data, it.at) ? `Importada «${it.name}». Ya está en Guardadas: pulsa Cargar para usarla.` : NOSPACE);
+      renderLib();
+    } else if (d.kind === 'backup') {
+      if (!state.trips.length && !hasPlan() && !lib.length) restore(d);
+      else ask({
+        title: '¿Restaurar la copia?',
+        text: 'Se reemplazará todo lo de este dispositivo (Mi Ruta, Plan y Guardadas) por el contenido importado.',
+        ok: 'Sí, restaurar'
+      }, () => restore(d));
+    } else { toast('Este archivo no tiene un formato reconocido.'); return false; }
+    return true;
+  };
+  $('lib-import').addEventListener('change', async e => {
+    const input = e.target, f = input.files && input.files[0];
+    if (!f) return;
+    let text;
+    try { text = await readText(f); } catch { toast('No se pudo leer el archivo.'); return; } finally { input.value = ''; }   // se limpia DESPUÉS de leer
+    importText(text);
+  });
+  $('lib-paste-go').addEventListener('click', () => {
+    const box = $('lib-paste'), text = box.value.trim();
+    if (!text) return toast('Pega primero el texto de la copia.');
+    if (importText(text)) box.value = '';                    // solo se vacía si el contenido era válido
+  });
+
+  let raf = 0;
+  input.addEventListener('input', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); });
+  clear.addEventListener('click', () => { input.value = ''; render(); input.focus(); });
+
+  // iOS solo aplica :active (feedback al tocar) si hay algún listener táctil en el documento
+  document.addEventListener('touchstart', () => {}, { passive: true });
+
+
+  /* ---------- Carga: orden de muelles y colocación de carros (plataforma SUPSA) ----------
+     Camino en U, metros desde D: D 0 · E 25 · C 40 · G 85 · B 90 · entrada 160 · A 230 · F 430.
+     Cada muelle se visita una vez; D primero si hay vacíos; G siempre al final. Tipos → muelles: S = A+B, V = E, C = F, P = C. */
+  const LPOS = { D: 0, E: 25, C: 40, G: 85, B: 90, A: 230, F: 430 }, LHQ = 160;
+  const LDK = ['A', 'B', 'C', 'E', 'F'], LLB = { A: 'Seco abajo', B: 'Seco arriba', C: 'Pescado', D: 'Descarga', E: 'Verdura', F: 'Carne', G: 'Oficina' };
+  const LTY = { S: 'AB', V: 'E', C: 'F', P: 'C' };
+  let lstore = {};
+  try { lstore = JSON.parse(localStorage.getItem('buskplusLoad')) || {}; } catch { lstore = {}; }
+  const lsave = () => { try { localStorage.setItem('buskplusLoad', JSON.stringify(lstore)); } catch {} };
+  const lcfg = t => lstore[t.id] || (lstore[t.id] = {});
+  const lopt = t => { const c = lcfg(t); return { cap: c.cap || 30, emp: c.emp ?? state.trips.indexOf(t) > 0, ice: c.ice ?? /hielo/i.test(t.load || '') }; };
+  const lname = id => { const e = byId.get(id); return e ? e.s.shop_name.replace(/^Demostore:\s*/i, '').trim() : id; };
+  const llab = id => String(byId.get(id)?.idNum ?? id).toUpperCase();
+  const lneeds = s => LDK.filter(d => s.types.some(x => (LTY[x] || '').includes(d)));
+  const lperms = a => a.length < 2 ? [a] : a.flatMap((x, i) => lperms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]));
+  const llt = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
+  const lpath = p => p.reduce((s, x, i) => i ? s + Math.abs(x - p[i - 1]) : 0, 0);
+  const lcard = (m, steps, note) => `<div class="panel"><div class="lsum"><div><b>${m} m</b>recorrido</div></div><ol class="lsteps">${steps.map(x => `<li>${x}</li>`).join('')}</ol><p class="muted" style="margin-top:10px">${note}</p></div>`;
+
+  const renderLoad = () => {
+    const t = cur(), o = $('load-opts'), tb = $('load-tbl'), R = $('load-res');
+    count.textContent = 'Carga' + (t ? ' · ' + tripLabel(t, state.trips.indexOf(t)) : '');
+    $('load-trips').innerHTML = state.trips.map((x, j) => `<button type="button" class="trip${x === t ? ' is-on' : ''}" aria-pressed="${x === t}" data-ltrip="${x.id}">${kindIcon(x)}${esc(tripLabel(x, j))}</button>`).join('');
+    o.hidden = tb.hidden = true;
+    if (!t) { R.innerHTML = '<p class="state">Todavía no hay viajes. Crea uno en Mi Ruta o carga el día desde Plan.</p>'; return; }
+    const k = kindOf(t);
+    if (k === 'neveras') { R.innerHTML = lcard(lpath([LHQ, LPOS.D, LPOS.F, LHQ]), ['<b>D · Descarga</b>: cargar las neveras', '<b>F · Carne</b>: dejar las neveras'], 'Viaje interno: no pasa por G.'); return; }
+    if (k !== 'ruta') { R.innerHTML = '<p class="state">Viaje interno de carros: no necesita plan de carga.</p>'; return; }
+    const op = lopt(t), cnt = lcfg(t).cnt || {};
+    o.hidden = false;
+    o.innerHTML = `<div class="lopts"><label><input type="checkbox" data-lo="emp"${op.emp ? ' checked' : ''}> Llevo vacíos (paso primero por D)</label><label><input type="checkbox" data-lo="ice"${op.ice ? ' checked' : ''}> Hielo: cargo en C y lo llevo a F</label><label>Capacidad <select data-lo="cap"><option value="30"${op.cap === 30 ? ' selected' : ''}>30 carros (3×10)</option><option value="34"${op.cap === 34 ? ' selected' : ''}>34 carros (girados)</option></select></label></div>`;
+    if (t.stops.length) {
+      tb.hidden = false; const used = LDK.filter(d => t.stops.some(s => lneeds(s).includes(d)));
+      tb.innerHTML = `<h2 class="sec" style="margin:0 0 8px">Carros por tienda y muelle</h2><div class="ltw"><table class="ltbl" aria-label="Carros por tienda y muelle"><tr><th scope="col">#<th scope="col">Tienda<th scope="col">Tipos${used.map(d => `<th scope="col">${d} ${LLB[d]}`).join('')}</tr>${t.stops.map((s, i) => `<tr><td>${i + 1}<td>${esc(llab(s.id))} ${esc(lname(s.id))}<td>${esc(typeTag(s.types) || '–')}${used.map(d => lneeds(s).includes(d) ? `<td><input type="number" inputmode="numeric" min="0" max="30" data-k="${esc(s.id + d)}" value="${cnt[s.id + d] ?? 2}" aria-label="Carros ${esc(llab(s.id))} ${LLB[d]}">` : '<td class="muted">–').join('')}</tr>`).join('')}</table></div>`;
+    }
+    lcalc();
+  };
+
+  const lcalc = () => {
+    const t = cur(), R = $('load-res'), op = lopt(t), cnt = lcfg(t).cnt || {}, cap = op.cap, emp = op.emp, ice = op.ice;
+    const k3 = Math.floor(cap / 3), phys = [cap - 2 * k3, k3, k3], carts = [];
+    t.stops.forEach((s, i) => lneeds(s).forEach(d => { const n = cnt[s.id + d] ?? 2; for (let j = 0; j < n; j++) carts.push({ i: i + 1, id: s.id, d }); }));
+    if (!carts.length) {
+      R.innerHTML = ice ? lcard(lpath([LHQ, LPOS.C, LPOS.F, LHQ]), ['<b>C · Pescado</b>: cargar el hielo', '<b>F · Carne</b>: dejar el hielo'], 'Viaje interno: no pasa por D ni por G.')
+        : '<p class="state">No hay carros que cargar. Añade tiendas con tipos en Mi Ruta (ej. 28 (V) + 19 (T)).</p>';
+      return;
+    }
+    const docks = LDK.filter(d => carts.some(c => c.d === d) || (ice && (d === 'C' || d === 'F')));
+    const dist = o => lpath([LHQ, ...(emp ? [0] : []), ...o.map(d => LPOS[d]), LPOS.G, LHQ]);
+    // Reparto con columnas por grupos: las últimas tiendas al fondo y las primeras juntas, para que su columna quede libre para los vacíos.
+    const grp = (o, caps) => {
+      const srt = [...carts].sort((p, q) => q.i - p.i || LDK.indexOf(p.d) - LDK.indexOf(q.d)), m = new Map(), col = [[], [], []], last = [99, 99, 99];
+      let k = 0, n = 0, bad = 0, over = 0;
+      srt.forEach(c => { while (k < 2 && n >= caps[k]) { k++; n = 0; } if (k === 2 && n >= caps[2]) { over++; return; } m.set(c, k); n++; });
+      for (const d of o) for (const c of carts.filter(c => c.d === d).sort((a, b) => b.i - a.i)) {
+        const kk = m.get(c); if (kk === undefined) continue;
+        const x = c.i > last[kk]; if (x) bad++;
+        col[kk].push({ ...c, x }); last[kk] = Math.min(last[kk], c.i);
+      }
+      return { col, bad, over };
+    };
+    // Simulación del reparto: en cada parada sacas los carros de la tienda y cargas tantos vacíos como has dejado.
+    // Los vacíos van a la columna sin carros pendientes o, si no hay, a la que se descarga más tarde; si estorban, hay que moverlos.
+    const sim = col => {
+      const S = col.map(cl => cl.map(c => ({ i: c.i, e: false }))), log = []; let moves = 0;
+      for (let j = 1; j <= t.stops.length; j++) {
+        let E = 0, blk = 0; const out = [];
+        S.forEach((st, k) => {
+          const f = st.findIndex(c => c.i === j); if (f < 0) return;
+          out.push(k);
+          st.splice(f).forEach(c => { if (c.e) { blk++; E++; } else if (c.i === j) E++; else st.push(c); });
+        });
+        if (!out.length) continue;
+        moves += blk;
+        const put = {};
+        for (let n = 0; n < E; n++) {
+          let b = -1, bs = -1e9;
+          S.forEach((st, k) => {
+            if (st.length >= phys[k]) return;
+            const sc = Math.min(99, ...st.filter(c => !c.e).map(c => c.i)) * 100 - st.length;
+            if (sc > bs) { bs = sc; b = k; }
+          });
+          if (b < 0) break;
+          S[b].push({ i: 0, e: true }); put[b] = (put[b] || 0) + 1;
+        }
+        log.push({ j, out, blk, put: Object.entries(put).map(([k, n]) => [+k, n]) });
+      }
+      return { moves, log };
+    };
+    const asg = (o, caps, mode) => {
+      if (mode === 2) return grp(o, caps);
+      const col = [[], [], []], last = [99, 99, 99]; let bad = 0, over = 0;
+      for (const d of o) for (const c of carts.filter(c => c.d === d).sort((a, b) => b.i - a.i)) {
+        let b = -1;
+        for (let k = 0; k < 3; k++) if (col[k].length < caps[k] && last[k] >= c.i && (b < 0 || (mode ? caps[k] - col[k].length > caps[b] - col[b].length : last[k] < last[b]))) b = k;
+        const x = b < 0;
+        if (x) for (let k = 0; k < 3; k++) if (col[k].length < caps[k] && (b < 0 || col[k].length < col[b].length)) b = k;
+        if (b < 0) { over++; continue; }
+        if (x) bad++;
+        col[b].push({ ...c, x }); last[b] = Math.min(last[b], c.i);
+      }
+      return { col, bad, over };
+    };
+    const tot = carts.length, m3 = Math.min(tot, cap), bl = Math.floor(m3 / 3), rm = m3 % 3;
+    const capsets = [...new Set([0, 1, 2].map(r => JSON.stringify([0, 1, 2].map(k => bl + (((k - r + 3) % 3) < rm ? 1 : 0)))))].map(x => JSON.parse(x));
+    let best, worst = 0;
+    for (const o of lperms(docks).filter(p => !ice || p.indexOf('C') < p.indexOf('F'))) {
+      const dd = dist(o); worst = Math.max(worst, dd);
+      for (const cs of capsets) for (const m of [0, 1, 2]) { const a = asg(o, cs, m), sm = sim(a.col), key = [a.over, a.bad, sm.moves, dd, o.indexOf('A')]; if (!best || llt(key, best.key)) best = { o, a, dd, key, sm }; }
+    }
+    const { o, a, dd, sm } = best;
+    const head = a.over ? ['lbad', `⚠ Sobran ${a.over} carros: hace falta otro viaje`] : a.bad ? ['lbad', `⚠ ${a.bad} carros a reordenar en destino`] : sm.moves ? ['lbad', `⚠ Sin bloqueos, pero ${sm.moves} vacíos a mover`] : ['lok', '✓ Se carga y se reparte sin mover carros'];
+    const steps = [];
+    if (emp) steps.push('<b>D · Descarga</b>: dejar los carros vacíos');
+    for (const d of o) {
+      const g = {};
+      a.col.forEach((cl, k) => cl.filter(c => c.d === d).forEach(c => { const key = c.id + '|' + k; g[key] = g[key] || { id: c.id, k, n: 0, i: c.i }; g[key].n++; }));
+      steps.push(`<b>${d} · ${LLB[d]}</b>: ${ice && d === 'C' ? 'cargar hielo; ' : ice && d === 'F' ? 'dejar el hielo; ' : ''}${Object.values(g).sort((x, y) => y.i - x.i || x.k - y.k).map(g => `${esc(llab(g.id))} ×${g.n} → col. ${g.k + 1}`).join(', ')}`);
+    }
+    steps.push(`<b>G · Oficina</b>: Deca de ${t.stops.filter(s => s.types.some(x => x !== 'RC')).length} tiendas y ${tot - a.over} carros`);
+    const reparto = sm.log.map(l => { const st = t.stops[l.j - 1]; return `<li><b>${l.j}. ${esc(llab(st.id))} ${esc(lname(st.id))}</b>: saca de ${l.out.map(k => 'col. ' + (k + 1)).join(' y ')}${l.blk ? `; antes aparta ${l.blk} vacíos` : ''}. Vacíos → ${l.put.map(p => `col. ${p[0] + 1} ×${p[1]}`).join(', ') || 'sin sitio'}</li>`; }).join('');
+    const hue = i => Math.round(((i - 1) * 137.5) % 360);
+    const cols = a.col.map((cl, k) => { let h = ''; cl.forEach(c => h += `<div class="lc${c.x ? ' x' : ''}" style="--h:${hue(c.i)}" title="${esc(lname(c.id))} · ${LLB[c.d]}">${c.x ? '⚠ ' : ''}${esc(llab(c.id))}<small>${c.d}</small></div>`); for (let j = cl.length; j < phys[k]; j++) h += '<div class="le"></div>'; return `<div class="lcol">${h}</div>`; }).join('');
+    const lg = t.stops.map((s, i) => lneeds(s).length ? `<span><i style="--h:${hue(i + 1)}"></i>${i + 1}. ${esc(llab(s.id))} ${esc(lname(s.id))}</span>` : '').join('');
+    R.innerHTML = `<div class="panel"><p class="lhead ${head[0]}" role="status">${head[1]}</p><p class="lmeta">${tot} / ${cap} carros · ${a.col.map(c => c.length).join(' / ')} por columna · ${dd} m</p>
+<h2 class="sec" style="margin:0 0 8px">Orden de muelles</h2><ol class="lsteps">${steps.map(x => `<li>${x}</li>`).join('')}</ol>
+</div>
+<div class="panel"><h2 class="sec" style="margin:0 0 8px">Camión visto desde arriba</h2><div class="ltruck"><span class="muted">▲ Cabina: se carga primero</span><div class="ltr" role="img" aria-label="Camión visto desde arriba: ${a.col.map((c, k) => `columna ${k + 1}, ${c.length} carros`).join('; ')}">${cols}</div><span class="muted">▼ Puerta trasera: sale primero</span></div>
+<div class="llg">${lg}</div><p class="muted" style="margin-top:8px">Número = tienda · letra = muelle de origen · ⚠ = bloquea a otra tienda.</p></div><details class="ldet"><summary>Reparto: dónde van los vacíos${sm.moves ? ` (${sm.moves} a mover)` : ''}</summary><ol class="lsteps">${reparto}</ol></details><details class="ldet"><summary>Cómo se calcula</summary><p class="muted">Distancias estimadas desde tus medidas. Cada muelle se visita una vez, D primero y G al final. Se supone que cargas tantos vacíos como carros dejas en cada parada y que las columnas llevan los mismos carros por la cincha. Peor orden posible: ${worst} m.</p></details>`;
+  };
+
+  $('load-view').addEventListener('click', e => { const b = e.target.closest('[data-ltrip]'); if (b) activate(b.dataset.ltrip); });
+  $('load-view').addEventListener('input', e => {
+    const t = cur(), k = e.target.dataset.k; if (!t || !k) return;
+    const c = lcfg(t); c.cnt = c.cnt || {}; c.cnt[k] = Math.max(0, Math.min(30, parseInt(e.target.value) || 0)); lsave(); lcalc();
+  });
+  $('load-view').addEventListener('change', e => {
+    const t = cur(), o = e.target.dataset.lo; if (!t || !o) return;
+    lcfg(t)[o] = o === 'cap' ? +e.target.value : e.target.checked; lsave(); lcalc();
+  });
+
+  /* ---------- Arranque ---------- */
+  input.value = new URLSearchParams(location.search).get('q') || '';
+  setMode(state.trips.length ? 'route' : 'search');
+})();
+</script>
+</body>
+</html>

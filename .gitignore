@@ -1,0 +1,15 @@
+# Local harness metadata
+.atl/
+
+# Node / build output
+node_modules/
+dist/
+coverage/
+*.log
+
+# Environment
+.env
+.env.*
+
+# OS
+.DS_Store
