@@ -1,0 +1,144 @@
+# .github/workflows/deploy.yml — T-030 · despliegue continuo (TDD §11).
+#
+# Flujo: en `main` se ejecuta la puerta de calidad (`npm run check`), se
+# construye la imagen de la API, se sube a GHCR y se despliega por SSH con
+# `docker compose pull && docker compose up -d`. Las migraciones SIEMPRE
+# corren antes de arrancar la nueva versión: el servicio `migrate` se recrea
+# primero y `api` depende de que termine con éxito (infra/docker-compose.yml).
+#
+# Punto de control humano (backlog T-030): el job `deploy` usa el environment
+# de GitHub `production`. Configúralo en Settings → Environments con revisor
+# requerido; el primer despliegue se hace a mano siguiendo docs/RUNBOOK.md §5.
+#
+# Secrets requeridos (sin valores en el repo):
+#   DEPLOY_HOST     — host o IP del servidor
+#   DEPLOY_USER     — usuario SSH con permisos sobre docker
+#   DEPLOY_SSH_KEY  — clave privada de despliegue (en el servidor su pública)
+#   DEPLOY_PORT     — puerto SSH (opcional; 22 por defecto)
+#   DEPLOY_DIR      — directorio de despliegue en el servidor (contiene infra/)
+# Nota GHCR: si el paquete es privado, el servidor necesita `docker login
+# ghcr.io`; la alternativa es hacer público el paquete (repo público, S5).
+
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      rollback_image_tag:
+        description: "Etiqueta de imagen para rollback (p. ej. sha-abc1234). Vacío = despliegue normal de main."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  API_IMAGE: ghcr.io/${{ github.repository }}/buskplu-api
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Quality gate (check en verde)
+        run: npm run check
+
+      - name: Build web dist
+        run: npm run build --workspace @buskplu/web
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.API_IMAGE }}
+          tags: |
+            type=ref,event=branch
+            type=sha
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/Dockerfile.api
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web/dist
+          retention-days: 7
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    # Control humano: environment con revisor requerido
+    # (Settings → Environments → production).
+    environment: production
+    env:
+      SSH_HOST: ${{ secrets.DEPLOY_HOST }}
+      SSH_USER: ${{ secrets.DEPLOY_USER }}
+      SSH_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
+      ROLLBACK_TAG: ${{ inputs.rollback_image_tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: web-dist
+
+      - name: Prepare SSH key
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      # Nunca --delete sobre infra/: en el servidor viven ficheros que no
+      # están en el repo (infra/.env, caddy/sites/buskplu.caddy).
+      - name: Sync infra and web dist
+        run: |
+          rsync -az --checksum \
+            -e "ssh -i ~/.ssh/deploy_key -p ${SSH_PORT} -o StrictHostKeyChecking=accept-new" \
+            infra/ "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/infra/"
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/deploy_key -p ${SSH_PORT} -o StrictHostKeyChecking=accept-new" \
+            web-dist/ "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/infra/web-dist/"
+
+      - name: Pre-flight (falla sin tocar servicios si falta configuración)
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+            "$SSH_USER@$SSH_HOST" "cd '$DEPLOY_DIR/infra' && bash scripts/preflight.sh"
+
+      - name: Deploy (o rollback por etiqueta) — migraciones antes de la API
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+            "$SSH_USER@$SSH_HOST" "cd '$DEPLOY_DIR/infra' && bash scripts/deploy.sh $ROLLBACK_TAG"
+
+      - name: Smoke check (healthz + readyz por loopback)
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+            "$SSH_USER@$SSH_HOST" "cd '$DEPLOY_DIR/infra' && port=\$(grep -E '^API_LOCAL_PORT=' .env | cut -d= -f2 || true); curl -fsS --max-time 10 \"http://127.0.0.1:\${port:-8080}/healthz\" && curl -fsS --max-time 10 \"http://127.0.0.1:\${port:-8080}/readyz\""

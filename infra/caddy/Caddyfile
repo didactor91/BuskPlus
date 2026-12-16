@@ -1,0 +1,18 @@
+# infra/caddy/Caddyfile — T-030 · opciones globales + importación por sitio.
+#
+# Multi-dominio (S3): cada sitio es un fichero independiente en
+# /etc/caddy/sites/*.caddy con su dominio tomado del entorno
+# ({$BUSKPLU_DOMAIN}, nunca hardcodeado). Añadir un dominio o subdominio —
+# propio o de otro proyecto del mismo servidor — es añadir un fichero aquí.
+# T-031 formaliza el reparto multi-sitio sobre esta misma estructura.
+#
+# Nota: Caddy falla al arrancar con «open /etc/caddy/sites/*.caddy: no such
+# file or directory» mientras no exista ningún sitio: ese es el punto de
+# control del primer despliegue (docs/RUNBOOK.md §3).
+{
+	# Cuenta ACME de Let's Encrypt (opcional): descomentar y definir
+	# ACME_EMAIL en infra/.env.
+	# email {$ACME_EMAIL}
+}
+
+import /etc/caddy/sites/*.caddy
