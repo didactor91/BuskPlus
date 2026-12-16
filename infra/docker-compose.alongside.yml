@@ -1,5 +1,5 @@
-# infra/docker-compose.alongside.yml — modo B (T-030, S3): convivir con otro
-# proyecto cuyo proxy inverso ya posee los puertos 80/443 del servidor.
+# infra/docker-compose.alongside.yml — modo B (T-030, S3; alias de red T-031):
+# convivir con otro proyecto cuyo proxy inverso ya posee los puertos 80/443.
 #
 # Uso (desde infra/): con COMPOSE_FILE=docker-compose.yml:docker-compose.alongside.yml
 # en infra/.env basta `docker compose up -d`; o explícito:
@@ -8,15 +8,27 @@
 # Requiere en infra/.env:
 #   PROXY_NETWORK=<nombre de la red docker del proxy existente> (docker network ls)
 #
-# Nuestro Caddy no arranca (solo existe bajo el perfil «standalone»); la API
-# queda alcanzable por el proxy del otro proyecto como http://api:3000 dentro
-# de esa red compartida, o desde el host en http://127.0.0.1:API_LOCAL_PORT.
+# Qué hace este override:
+#   - Nuestro Caddy NO arranca (solo existe bajo el perfil «standalone»): el
+#     dueño de 80/443 es el proxy del otro proyecto, que sirve BuskPlu con el
+#     snippet infra/caddy/integrations/other-caddy-buskplu.caddy.example.
+#   - La API se une a esa red compartida con el alias ESTABLE «buskplu-api»:
+#     el upstream del otro Caddy es http://buskplu-api:3000. En la red
+#     externa no se usa «api» por si el otro proyecto tiene un servicio
+#     homónimo.
+#   - Qué queda interno: la API solo publica 127.0.0.1:API_LOCAL_PORT (el
+#     puerto 3000 vive dentro de docker); `db` se queda en `backend`, nunca
+#     se une a la red compartida ni publica puertos.
 
 services:
   api:
     networks:
-      - backend
-      - proxy
+      backend:
+        aliases: ["api"]
+      proxy:
+        # DNS estable en la red externa: compose no publica el nombre de
+        # servicio en redes external, solo el nombre del contenedor.
+        aliases: ["buskplu-api"]
 
 networks:
   proxy:
