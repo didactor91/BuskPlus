@@ -61,14 +61,13 @@ export class BpTruckView extends BaseElement {
     return this.#columns;
   }
 
-  constructor() {
-    super();
-    const style = document.createElement('style');
-    style.textContent = STYLE;
-    this.append(style);
-  }
 
   override render(): void {
+    if (!this.querySelector(':scope > style')) {
+      const style = document.createElement('style');
+      style.textContent = STYLE;
+      this.append(style);
+    }
     for (const node of [...this.childNodes]) {
       if (node instanceof HTMLStyleElement) continue;
       node.remove();
