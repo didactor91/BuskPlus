@@ -339,6 +339,25 @@ describe('PATCH/DELETE /users/:id (admin)', () => {
     expect(audits.map((row) => row.action)).toEqual(['user.created', 'user.deleted']);
   });
 
+  it('refuses to delete a user referenced by trips with a 409 conflict', async () => {
+    const { body } = await createUser({ email: 'delete-blocked@example.com', clientIds: [] });
+    const client = first(
+      await h.sql<{ id: string }[]>`INSERT INTO clients (name) VALUES ('DeleteBlockedClient') RETURNING id`,
+    );
+    const truck = first(
+      await h.sql<{ id: string }[]>`INSERT INTO trucks (plate) VALUES ('9999ZZZ') RETURNING id`,
+    );
+    await h.sql`INSERT INTO trips (id, client_id, driver_id, truck_id, trip_date, km_start)
+      VALUES (${crypto.randomUUID()}, ${client.id}, ${body.id}, ${truck.id}, CURRENT_DATE, 0)`;
+
+    const blocked = await del(`/api/v1/users/${body.id}`, adminCookie);
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json()).toMatchObject({ code: 'USER_IN_USE' });
+
+    const still = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM users WHERE id = ${body.id}`;
+    expect(first(still).n).toBe(1);
+  });
+
   it('rejects a driver with 403 and an unknown id with 404', async () => {
     const denied = await post('/api/v1/users', driverCookie, userPayload());
     expect(denied.statusCode).toBe(403);
