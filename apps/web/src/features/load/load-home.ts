@@ -9,7 +9,7 @@
 import type { Facility } from '@buskplu/domain';
 import { BaseElement } from '../../core/base-element.js';
 import { createRouteStore } from '../route/route-store.js';
-import { localStorageRouteAdapter } from '../route/trips-adapter.js';
+import { routeAdapter } from '../route/trips-adapter.js';
 import type { RouteTrip } from '../route/route-model.js';
 import './bp-load-planner.js';
 import './bp-dock-map.js';
@@ -37,7 +37,7 @@ bp-load-home .map h3 { font-size: 1rem; margin: 0 0 var(--gap); }
 `;
 
 export class BpLoadHome extends BaseElement {
-  #store = createRouteStore(localStorageRouteAdapter());
+  #store = createRouteStore(routeAdapter());
   #facility: Facility = DEFAULT_FACILITY;
   #options: LoadOptions = { capacity: 30, withEmpties: true, ice: false };
   #hydrated = false;

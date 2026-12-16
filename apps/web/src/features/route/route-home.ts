@@ -7,7 +7,7 @@
  * the router finds the view heading without crossing boundaries.
  */
 import { BaseElement } from '../../core/base-element.js';
-import { localStorageRouteAdapter } from './trips-adapter.js';
+import { routeAdapter } from './trips-adapter.js';
 import { createRouteStore, type RouteStore } from './route-store.js';
 import './bp-trip-switcher.js';
 import './bp-trip-editor.js';
@@ -43,7 +43,7 @@ export class BpRouteHome extends BaseElement {
       this.append(style);
     }
     if (!this.#built) {
-      this.#store = createRouteStore(localStorageRouteAdapter());
+      this.#store = createRouteStore(routeAdapter());
       this.#build();
       this.#built = true;
     }
