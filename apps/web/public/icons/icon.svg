@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="BuskPlu">
+  <rect width="512" height="512" fill="#1c1917"/>
+  <!-- cargo -->
+  <rect x="82" y="143" width="256" height="174" fill="#facc15"/>
+  <!-- cab -->
+  <rect x="338" y="225" width="92" height="92" fill="#facc15"/>
+  <rect x="368" y="245" width="26" height="36" fill="#0c0a09"/>
+  <!-- chassis -->
+  <rect x="82" y="317" width="348" height="15" fill="#facc15"/>
+  <!-- wheels -->
+  <circle cx="154" cy="338" r="36" fill="#0c0a09"/>
+  <circle cx="154" cy="338" r="23" fill="#facc15"/>
+  <circle cx="378" cy="338" r="36" fill="#0c0a09"/>
+  <circle cx="378" cy="338" r="23" fill="#facc15"/>
+  <!-- roof light -->
+  <rect x="430" y="256" width="26" height="26" fill="#fafaf9"/>
+</svg>
