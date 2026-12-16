@@ -151,6 +151,43 @@ describe('POST /refuels (driver, admin)', () => {
   });
 });
 
+// --- T-210 · GET /api/v1/admin/refuels (admin-only paged list) ---------------------
+
+describe('GET /api/v1/admin/refuels (admin list, T-210)', () => {
+  it('lists refuels with the paged shape and the driver filter', async () => {
+    const list = await get('/api/v1/admin/refuels', adminCookie);
+    expect(list.statusCode).toBe(200);
+    const body = list.json() as { items: readonly RefuelDto[]; total: number };
+    expect(Array.isArray(body.items)).toBe(true);
+    expect(body.total).toBeGreaterThanOrEqual(body.items.length);
+    for (const refuel of body.items) {
+      expect(refuel).toMatchObject({ id: expect.any(String), driverId: expect.any(String), truckId, refuelDate: expect.any(String), km: expect.any(Number), liters: expect.any(Number) });
+    }
+
+    const forDriver = await get(`/api/v1/admin/refuels?driver=${driverBId}`, adminCookie);
+    expect(forDriver.statusCode).toBe(200);
+    for (const refuel of (forDriver.json() as { items: readonly RefuelDto[] }).items) {
+      expect(refuel.driverId).toBe(driverBId);
+    }
+  });
+
+  it('paginates with limit and offset', async () => {
+    const page = await get('/api/v1/admin/refuels?limit=1&offset=0', adminCookie);
+    expect(page.statusCode).toBe(200);
+    const body = page.json() as { items: readonly RefuelDto[]; total: number };
+    expect(body.items.length).toBeLessThanOrEqual(1);
+    expect(body.total).toBeGreaterThanOrEqual(1);
+  });
+
+  it('rejects drivers and employees with 403 (admin only)', async () => {
+    for (const cookie of [driverACookie, employeeCookie]) {
+      const denied = await get('/api/v1/admin/refuels', cookie);
+      expect(denied.statusCode).toBe(403);
+      expect(denied.json()).toMatchObject({ code: 'FORBIDDEN' });
+    }
+  });
+});
+
 describe('GET /refuels (driver own, admin all)', () => {
   it('a driver sees only their own refuels; admins see all', async () => {
     const own = await get('/api/v1/refuels', driverACookie);

@@ -23,6 +23,7 @@ import {
   createTruckInputSchema,
   createUserInputSchema,
   parseBody,
+  parseListQuery,
   updateClientInputSchema,
   updateFacilityInputSchema,
   updateStoreInputSchema,
@@ -68,6 +69,47 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
   const adminOnly = [authGuard(sql), roleGuard('admin')];
   const writeRate = rateLimitPreHandler(createRateLimiter(options.writeRate ?? WRITE_RATE_DEFAULT));
   const adminWrite = [...adminOnly, writeRate];
+
+  // --- admin list endpoints (T-210, read-only, admin only) -----------------------
+
+  app.get('/api/v1/admin/clients', { preHandler: adminOnly }, async (request) =>
+    repo.listClients(sql, parseListQuery(request.query)));
+
+  app.get('/api/v1/admin/trucks', { preHandler: adminOnly }, async (request) =>
+    repo.listTrucks(sql, parseListQuery(request.query)));
+
+  app.get('/api/v1/admin/users', { preHandler: adminOnly }, async (request) =>
+    repo.listUsers(sql, encKeys, parseListQuery(request.query)));
+
+  app.get('/api/v1/admin/stores', { preHandler: adminOnly }, async (request) =>
+    repo.listStores(sql, parseListQuery(request.query)));
+
+  app.get('/api/v1/admin/facilities', { preHandler: adminOnly }, async (request) =>
+    repo.listFacilities(sql, parseListQuery(request.query)));
+
+  app.get('/api/v1/admin/refuels', { preHandler: adminOnly }, async (request) => {
+    const raw = request.query as Record<string, string | undefined>;
+    const driverFilter = raw['driver'];
+    if (driverFilter !== undefined && !UUID_SCHEMA.safeParse(driverFilter).success) {
+      throw validationError('query parameter driver must be a uuid');
+    }
+    const from = raw['from'];
+    if (from !== undefined && !isoDateSchema.safeParse(from).success) {
+      throw validationError('query parameter from must be a YYYY-MM-DD date');
+    }
+    const to = raw['to'];
+    if (to !== undefined && !isoDateSchema.safeParse(to).success) {
+      throw validationError('query parameter to must be a YYYY-MM-DD date');
+    }
+    const base = parseListQuery(request.query);
+    return repo.listAdminRefuels(sql, {
+      driverId: driverFilter ?? null,
+      from: from ?? null,
+      to: to ?? null,
+      limit: base.limit,
+      offset: base.offset,
+    });
+  });
 
   // --- clients -------------------------------------------------------------------
 

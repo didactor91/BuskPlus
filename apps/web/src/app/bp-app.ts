@@ -33,6 +33,13 @@ const LANDING_ROUTE: RouteDefinition = {
   load: lazyView('bp-landing-view', () => import('./views/landing-view.js')),
 };
 
+/** Admin tables (T-210, RFC FR-A1/A2): own route after the landing one. */
+const ADMIN_ROUTE: RouteDefinition = {
+  path: '/admin',
+  title: 'Admin',
+  load: lazyView('bp-admin-view', () => import('./views/admin-view.js')),
+};
+
 function lazyView(tag: string, load: () => Promise<unknown>): () => Promise<HTMLElement> {
   return async () => {
     await load();
@@ -41,7 +48,7 @@ function lazyView(tag: string, load: () => Promise<unknown>): () => Promise<HTML
 }
 
 const routeDefinitions = (): readonly RouteDefinition[] =>
-  [...TAB_ROUTES.map((route) => ({ path: route.path, title: route.label, load: route.load })), LANDING_ROUTE];
+  [...TAB_ROUTES.map((route) => ({ path: route.path, title: route.label, load: route.load })), LANDING_ROUTE, ADMIN_ROUTE];
 
 const valueForPath = (path: string): string => {
   const match = TAB_ROUTES.find((route) => route.path === path);
@@ -89,30 +96,37 @@ export class BpApp extends BaseElement {
       TAB_ROUTES.map((route) => ({ value: route.value, label: route.label })),
     ));
     header.append(title, tabs);
-    // Visible entry point to the landing (T-230): an ordinary link, kept
-    // out of the tab list so the app tabs stay untouched. Inline styles
-    // because app.css is shared shell styling this feature must not edit.
+    // Visible entry points outside the tab list (T-230 landing, T-210 admin):
+    // ordinary links so the app tabs stay untouched. Inline styles because
+    // app.css is shared shell styling this feature must not edit.
     const landingLink = document.createElement('a');
     landingLink.className = 'bp-landing-link';
     landingLink.href = '/bienvenida';
     landingLink.dataset.route = '';
     landingLink.textContent = 'Info';
-    Object.assign(landingLink.style, {
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: '44px',
-      minWidth: '44px',
-      margin: '8px 0 12px',
-      padding: '0 14px',
-      border: '1px solid var(--line)',
-      borderRadius: 'var(--r-s)',
-      background: 'var(--surface)',
-      color: 'var(--accent-text)',
-      font: 'inherit',
-      fontWeight: '600',
-      textDecoration: 'none',
-    });
+    const adminLink = document.createElement('a');
+    adminLink.className = 'bp-admin-link';
+    adminLink.href = '/admin';
+    adminLink.dataset.route = '';
+    adminLink.textContent = 'Admin';
+    for (const link of [landingLink, adminLink]) {
+      Object.assign(link.style, {
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '44px',
+        minWidth: '44px',
+        margin: '8px 8px 12px 0',
+        padding: '0 14px',
+        border: '1px solid var(--line)',
+        borderRadius: 'var(--r-s)',
+        background: 'var(--surface)',
+        color: 'var(--accent-text)',
+        font: 'inherit',
+        fontWeight: '600',
+        textDecoration: 'none',
+      });
+    }
     const main = document.createElement('main');
     main.id = 'bp-main';
     main.className = 'bp-main';
@@ -120,7 +134,7 @@ export class BpApp extends BaseElement {
     const outlet = document.createElement('div');
     outlet.className = 'bp-outlet';
     main.append(outlet);
-    this.append(skip, header, landingLink, main);
+    this.append(skip, header, landingLink, adminLink, main);
   }
 
   #startRouter(): void {
