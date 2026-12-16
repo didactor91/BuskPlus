@@ -7,6 +7,11 @@ dist/
 coverage/
 *.log
 
+# Tests / reports
+playwright-report/
+test-results/
+lighthouse-report/
+
 # Environment
 .env
 .env.*
