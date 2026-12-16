@@ -1,0 +1,24 @@
+# infra/docker-compose.alongside.yml — modo B (T-030, S3): convivir con otro
+# proyecto cuyo proxy inverso ya posee los puertos 80/443 del servidor.
+#
+# Uso (desde infra/): con COMPOSE_FILE=docker-compose.yml:docker-compose.alongside.yml
+# en infra/.env basta `docker compose up -d`; o explícito:
+#   docker compose -f docker-compose.yml -f docker-compose.alongside.yml up -d
+#
+# Requiere en infra/.env:
+#   PROXY_NETWORK=<nombre de la red docker del proxy existente> (docker network ls)
+#
+# Nuestro Caddy no arranca (solo existe bajo el perfil «standalone»); la API
+# queda alcanzable por el proxy del otro proyecto como http://api:3000 dentro
+# de esa red compartida, o desde el host en http://127.0.0.1:API_LOCAL_PORT.
+
+services:
+  api:
+    networks:
+      - backend
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?define PROXY_NETWORK=<red del proxy existente> in infra/.env}
