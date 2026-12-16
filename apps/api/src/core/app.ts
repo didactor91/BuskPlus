@@ -7,9 +7,11 @@
 import { randomUUID } from 'node:crypto';
 
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import type { Sql } from 'postgres';
 import type { Logger } from 'pino';
 import { appErrorSchema } from '@buskplu/schema';
 
+import { registerAuth, type AuthRoutesOptions } from '../auth';
 import type { AppConfig } from './config';
 import { registerHealthRoutes } from './health';
 import { toProblemDocument } from './problem';
@@ -24,6 +26,10 @@ declare module 'fastify' {
 export interface AppOptions {
   readonly logger?: Logger;
   readonly readiness?: ReadinessRegistry;
+  /** Postgres connection enabling the auth module (T-102); absent in lightweight apps/tests. */
+  readonly sql?: Sql;
+  /** Overrides for the auth module (rate limit budgets, session TTL, …). */
+  readonly auth?: Partial<AuthRoutesOptions>;
 }
 
 /** Baseline security headers for API JSON (TDD §9). HSTS/TLS is Caddy's job. */
@@ -64,6 +70,12 @@ export function buildApp(config: AppConfig, options: AppOptions = {}): FastifyIn
   });
 
   registerHealthRoutes(app, { readiness });
+
+  // Auth module (T-102): only wired when a database connection is provided,
+  // so lightweight apps and the existing tests stay unchanged.
+  if (options.sql !== undefined) {
+    registerAuth(app, { ...options.auth, config, sql: options.sql });
+  }
 
   app.setErrorHandler((error, request, reply) => {
     const problem = toProblemDocument(error, request.id);
