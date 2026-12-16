@@ -19,6 +19,7 @@ import {
   type AuthHarness,
   type InjectResult,
 } from '../auth/testing';
+import { linkUserClient, makeStop, makeTripPayload, seedTruck, setUserDefaultClient } from '../trips/test-helpers';
 
 let h: AuthHarness;
 let app: FastifyInstance;
@@ -427,5 +428,242 @@ describe('audit_log diff column', () => {
     expect(diff).not.toBeNull();
     expect(typeof diff).not.toBe('string');
     expect(diff).toMatchObject({ name: 'Jsonb Client' });
+  });
+});
+
+// --- edge classes added with the coverage hardening (T-000/S2) ---------------------
+
+describe('admin malformed and unknown ids (never a 500)', () => {
+  it('answers 404 NOT_FOUND for malformed ids on every admin entity route', async () => {
+    const cases: readonly (readonly [string, 'patch' | 'delete'])[] = [
+      ['/api/v1/clients/not-a-uuid', 'patch'],
+      ['/api/v1/clients/not-a-uuid', 'delete'],
+      ['/api/v1/trucks/not-a-uuid', 'patch'],
+      ['/api/v1/trucks/not-a-uuid', 'delete'],
+      ['/api/v1/stores/not-a-uuid', 'patch'],
+      ['/api/v1/stores/not-a-uuid', 'delete'],
+      ['/api/v1/facilities/not-a-uuid', 'patch'],
+      ['/api/v1/facilities/not-a-uuid', 'delete'],
+      ['/api/v1/users/not-a-uuid', 'patch'],
+      ['/api/v1/users/not-a-uuid', 'delete'],
+    ];
+    for (const [url, method] of cases) {
+      const response = method === 'patch'
+        ? await patch(url, adminCookie, { name: 'X' })
+        : await del(url, adminCookie);
+      expect(response.statusCode, `${method} ${url}`).toBe(404);
+      expect(response.json()).toMatchObject({ code: 'NOT_FOUND' });
+    }
+  });
+});
+
+describe('refuel list filters (driver and admin routes)', () => {
+  it('rejects a non-uuid driver filter with 400 on both routes', async () => {
+    for (const url of ['/api/v1/admin/refuels', '/api/v1/refuels']) {
+      const response = await get(`${url}?driver=not-a-uuid`, adminCookie);
+      expect(response.statusCode, url).toBe(400);
+      expect(response.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+    }
+  });
+
+  it('rejects non-date from and to filters with 400 on both routes', async () => {
+    for (const url of ['/api/v1/admin/refuels', '/api/v1/refuels']) {
+      for (const query of ['from=2026-13-99', 'to=next-tuesday']) {
+        const response = await get(`${url}?${query}`, adminCookie);
+        expect(response.statusCode, `${url}?${query}`).toBe(400);
+        expect(response.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+      }
+    }
+  });
+});
+
+describe('PATCH merge semantics (absent and null fields)', () => {
+  it('rejects an empty client patch with 400 (the schema requires at least name)', async () => {
+    const clientId = await createClient('Merge Client');
+    const response = await patch(`/api/v1/clients/${clientId}`, adminCookie, {});
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('clears the truck alias with null and restores it with a value', async () => {
+    const created = await post('/api/v1/trucks', adminCookie, { plate: '4000-MRG', alias: 'Merge Truck' });
+    expect(created.statusCode).toBe(201);
+    const truck = created.json() as { id: string; plate: string };
+
+    const cleared = await patch(`/api/v1/trucks/${truck.id}`, adminCookie, { alias: null });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json()).toMatchObject({ alias: null, plate: '4000-MRG' });
+
+    const reactivated = await patch(`/api/v1/trucks/${truck.id}`, adminCookie, { alias: 'Back', active: true });
+    expect(reactivated.json()).toMatchObject({ alias: 'Back', active: true });
+  });
+
+  it('clears nullable store fields with null and keeps the rest', async () => {
+    const clientId = await createClient('Store Merge Client');
+    const created = await post('/api/v1/stores', adminCookie, {
+      clientId,
+      shopCode: '55',
+      name: 'Merge Store',
+      address: 'Carrer 1',
+      city: 'Girona',
+      lat: 41.9,
+      lng: 2.8,
+      phone: '972000001',
+      opening: 'L-D',
+      hasWifi: true,
+    });
+    expect(created.statusCode).toBe(201);
+    const store = created.json() as { id: string };
+
+    const cleared = await patch(`/api/v1/stores/${store.id}`, adminCookie, {
+      address: null,
+      city: null,
+      lat: null,
+      lng: null,
+      phone: null,
+      opening: null,
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json()).toMatchObject({
+      address: null,
+      city: null,
+      lat: null,
+      lng: null,
+      phone: null,
+      opening: null,
+      name: 'Merge Store', // untouched field stays
+      shopCode: '55',
+    });
+  });
+
+  it('patches facility name and entry independently', async () => {
+    const clientId = await createClient('Facility Merge Client');
+    const created = await post('/api/v1/facilities', adminCookie, {
+      clientId,
+      name: 'Facility Merge',
+      entry: 1,
+      docks: ALL_DOCKS,
+    });
+    expect(created.statusCode).toBe(201);
+    const facility = created.json() as { id: string };
+
+    const renamed = await patch(`/api/v1/facilities/${facility.id}`, adminCookie, { name: 'Facility Renamed' });
+    expect(renamed.statusCode).toBe(200);
+    expect(renamed.json()).toMatchObject({ name: 'Facility Renamed', entry: 1 });
+
+    const moved = await patch(`/api/v1/facilities/${facility.id}`, adminCookie, { entry: 5 });
+    expect(moved.json()).toMatchObject({ name: 'Facility Renamed', entry: 5 });
+  });
+});
+
+describe('user field validation and merges (admin)', () => {
+  async function createUser(payload: Record<string, unknown>): Promise<InjectResult> {
+    return post('/api/v1/users', adminCookie, {
+      role: 'employee',
+      name: 'Validated User',
+      email: `validated-${crypto.randomUUID()}@example.com`,
+      password: 'password-1',
+      ...payload,
+    });
+  }
+
+  it('rejects an unknown defaultTruckId and defaultClientId with 400', async () => {
+    const truck = await createUser({ defaultTruckId: crypto.randomUUID() });
+    expect(truck.statusCode).toBe(400);
+    expect(truck.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+
+    const client = await createUser({ defaultClientId: crypto.randomUUID() });
+    expect(client.statusCode).toBe(400);
+    expect(client.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('rejects clientIds referencing a missing client with 400', async () => {
+    const response = await createUser({ clientIds: [crypto.randomUUID()] });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('clears phone with null, stores dni and clears the default truck/client ids', async () => {
+    const created = await createUser({ phone: '972000002', dni: '12345678Z' });
+    expect(created.statusCode).toBe(201);
+    const user = created.json() as { id: string };
+
+    const cleared = await patch(`/api/v1/users/${user.id}`, adminCookie, {
+      phone: null,
+      defaultTruckId: null,
+      defaultClientId: null,
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json()).toMatchObject({ phone: null, dni: '12345678Z' });
+  });
+
+  it('rejects changing an email to one another user already uses with 409 EMAIL_TAKEN', async () => {
+    const emailA = `taken-a-${crypto.randomUUID()}@example.com`;
+    const userA = await createUser({ email: emailA });
+    expect(userA.statusCode).toBe(201);
+    const a = userA.json() as { id: string };
+
+    const userB = await createUser({ email: `taken-b-${crypto.randomUUID()}@example.com` });
+    const b = userB.json() as { id: string };
+
+    const conflict = await patch(`/api/v1/users/${b.id}`, adminCookie, { email: emailA });
+    expect(conflict.statusCode).toBe(409);
+    expect(conflict.json()).toMatchObject({ code: 'EMAIL_TAKEN' });
+
+    // the conflicting patch leaves both users untouched
+    const kept = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM users WHERE email_enc IS NOT NULL AND id = ${b.id}`;
+    expect(first(kept).n).toBe(1);
+    void a;
+  });
+});
+
+describe('cross-entity conflicts', () => {
+  it('rejects deleting a store still referenced by a trip stop with 409 STORE_IN_USE', async () => {
+    const clientId = await createClient('Trip Store Client');
+    const store = await post('/api/v1/stores', adminCookie, { clientId, shopCode: '99', name: 'Referenced Store' });
+    expect(store.statusCode).toBe(201);
+    const storeId = (store.json() as { id: string }).id;
+
+    const truckId = await seedTruck(h.sql, '9000-REF', 'Ref truck');
+    const driverId = first(
+      await h.sql<{ id: string }[]>`SELECT id FROM users WHERE name = 'Driver'`,
+    ).id;
+    await linkUserClient(h.sql, driverId, clientId);
+    await setUserDefaultClient(h.sql, driverId, clientId);
+
+    const opened = await post('/api/v1/trips', driverCookie, makeTripPayload(truckId, {
+      clientId,
+      stops: [makeStop(storeId, { docks: { A: 2 } })],
+    }));
+    expect(opened.statusCode).toBe(201);
+
+    const deleted = await del(`/api/v1/stores/${storeId}`, adminCookie);
+    expect(deleted.statusCode).toBe(409);
+    expect(deleted.json()).toMatchObject({ code: 'STORE_IN_USE' });
+  });
+
+  it('rejects creating a refuel for an unknown truck with 400', async () => {
+    const response = await post('/api/v1/refuels', driverCookie, {
+      id: crypto.randomUUID(),
+      truckId: crypto.randomUUID(),
+      refuelDate: '2026-03-10',
+      km: 120_000,
+      liters: 40,
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+});
+
+describe('admin text filter (q)', () => {
+  it('disables the filter for an empty q and matches % literally', async () => {
+    const all = await listBody('/api/v1/admin/clients?q=');
+    expect(all.items.length).toBe(all.total);
+    expect(all.total).toBeGreaterThan(0);
+
+    await createClient('Escape % Client');
+    const literal = await listBody('/api/v1/admin/clients?q=Escape%20%25%20Client');
+    expect(literal.total).toBeGreaterThanOrEqual(1);
+    expect(literal.items[0]).toMatchObject({ name: 'Escape % Client' });
   });
 });

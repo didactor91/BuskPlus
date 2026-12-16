@@ -325,4 +325,38 @@ describe('PATCH /api/v1/plan-templates/:id (TDD §8)', () => {
     expect(foreign.statusCode).toBe(400);
     expect(foreign.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
   });
+
+  it('assigns a real truck, validates an unknown one and clears the trip list', async () => {
+    const created = expectObject(await post(employeeACookie, makeTemplatePayload({ name: 'Truck patch', truckId: null })));
+    const templateId = created['id'] as string;
+
+    const assigned = await patch(employeeACookie, templateId, { truckId: truckA });
+    expect(assigned.statusCode).toBe(200);
+    expect(expectObject(assigned)).toMatchObject({ truckId: truckA });
+
+    const emptied = await patch(employeeACookie, templateId, { trips: [] });
+    expect(emptied.statusCode).toBe(200);
+    expect((expectObject(emptied))['trips']).toEqual([]);
+
+    const mine = expectArray(await list(employeeACookie));
+    const template = mine.find((row) => row['id'] === templateId);
+    expect(template).toBeDefined();
+    expect((template ?? {})['trips']).toEqual([]);
+  });
+
+  it('rejects an unknown truck on a top-level patch without trips (400, not 500)', async () => {
+    const created = expectObject(
+      await post(employeeACookie, makeTemplatePayload({ name: 'Bad truck patch', truckId: null })),
+    );
+    const templateId = created['id'] as string;
+
+    const response = await patch(employeeACookie, templateId, { truckId: crypto.randomUUID() });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+
+    const mine = expectArray(await list(employeeACookie));
+    const template = mine.find((row) => row['id'] === templateId);
+    expect((template ?? {})['truckId']).toBeNull();
+  });
 });

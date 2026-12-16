@@ -267,6 +267,26 @@ describe('GET /api/v1/stores (TDD §8)', () => {
     expect(response.statusCode).toBe(200);
     expect(expectJsonArray(response)).toHaveLength(2);
   });
+
+  it('matches the star form for every representation (RFC 9110)', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/stores',
+      headers: { cookie: driverACookie, 'if-none-match': '*' },
+    });
+    expect(response.statusCode).toBe(304);
+    expect(response.body).toBe('');
+  });
+
+  it('answers 200 for a blank If-None-Match header (blank never revalidates)', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/stores',
+      headers: { cookie: driverACookie, 'if-none-match': '' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(expectJsonArray(response)).toHaveLength(2);
+  });
 });
 
 describe('GET /api/v1/facilities/:id (TDD §8)', () => {
@@ -363,5 +383,27 @@ describe('GET /api/v1/facilities/:id (TDD §8)', () => {
       name: 'SUPSA B',
       entry: 100,
     });
+  });
+
+  it('answers an opaque 500 when a stored dock code violates the contract', async () => {
+    // Corrupt the stored data directly (no HTTP path can create this row).
+    await h.sql`INSERT INTO docks (facility_id, code, name, kind, pos)
+      VALUES (${facilityA}, 'Z', 'corrupto', 'dry', 999)`;
+    try {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/facilities/${facilityA}`,
+        headers: { cookie: driverACookie },
+      });
+
+      expect(response.statusCode).toBe(500);
+      const body = response.json();
+      expect(body).toMatchObject({ type: 'about:blank', status: 500, code: 'INTERNAL_ERROR' });
+      // the corrupt code and the raw error never leak
+      expect(response.body).not.toContain('Z');
+      expect(response.body).not.toContain('unknown dock');
+    } finally {
+      await h.sql`DELETE FROM docks WHERE facility_id = ${facilityA} AND code = 'Z'`;
+    }
   });
 });

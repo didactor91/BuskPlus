@@ -3,6 +3,10 @@
  * catalog extracted from the legacy HTML is seeded into `stores` (S4), plus
  * the base client and the reference facility with its seven docks.
  */
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 
 import { seed } from './seed';
@@ -145,5 +149,34 @@ describe('seed (client, facility, stores)', () => {
 
     const stores = await sql()`SELECT count(*)::int AS n FROM stores`;
     expect(first(stores).n).toBe(93);
+  });
+
+  it('rejects a stores.json whose declared totalShops does not match the shop list', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'buskplu-seed-'));
+    try {
+      const data = {
+        source: 'unit-test',
+        client: 'PlusFresc',
+        totalShops: 2,
+        shops: [
+          {
+            shopCode: 'X1',
+            name: 'Tienda de prueba',
+            address: 'Carrer de prova 1',
+            city: 'Girona',
+            lat: 41.9,
+            lng: 2.8,
+            phone: '972000003',
+            opening: 'L-D 9:00-21:00',
+            hasWifi: false,
+          },
+        ],
+      };
+      await writeFile(path.join(dir, 'stores.json'), JSON.stringify(data));
+
+      await expect(seed(sql(), { dir })).rejects.toThrow(/declares 2 shops but holds 1/u);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
