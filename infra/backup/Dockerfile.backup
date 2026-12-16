@@ -1,0 +1,24 @@
+# syntax=docker/dockerfile:1
+#
+# infra/backup/Dockerfile.backup — T-107: small runner image for the backup
+# and restore scripts (TDD §9, §11). It contains only the PostgreSQL 16
+# client tools (inherited from the postgres:16-alpine base) and age; there is
+# no database engine inside and no secret baked in.
+#
+# Build (from infra/):
+#   docker build -t buskplu/backup:local -f backup/Dockerfile.backup backup
+#
+# Run (one command, see infra/docker-compose.backup.yml):
+#   docker compose -f docker-compose.backup.yml run --rm backup
+FROM postgres:16-alpine
+
+# age: encrypt (public key only) and decrypt (private identity at restore).
+RUN apk add --no-cache age
+
+COPY backup.sh restore.sh /usr/local/bin/
+RUN chmod 0755 /usr/local/bin/backup.sh /usr/local/bin/restore.sh
+
+# Default action: a backup. Fails loudly without AGE_RECIPIENT + connection
+# env, never silently. restore.sh is selected explicitly with
+# command: ["restore.sh", ...] (compose) or `docker run <img> restore.sh …`.
+CMD ["backup.sh"]

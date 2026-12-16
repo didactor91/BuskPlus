@@ -1,0 +1,85 @@
+# infra/docker-compose.backup.yml — T-107 (TDD §9, §11): copias cifradas con
+# age como un solo comando, SIN tocar infra/docker-compose.yml ni los
+# contenedores en marcha. Se usa SIEMPRE con -f explícito:
+#
+#   Copia diaria (una orden, desde infra/):
+#     docker compose -f docker-compose.backup.yml run --rm backup
+#
+#   Restauración (clave privada fuera del servidor, montada solo ahora):
+#     AGE_IDENTITY_HOST=/ruta/en/el/portatil/age.key FORCE=0 \
+#       docker compose -f docker-compose.backup.yml run --rm restore \
+#         /backups/<db>-AAAAMMDD-HHMMSS.sql.age <base-destino>
+#
+# Conexiones: DATABASE_URL y AGE_RECIPIENT vienen de infra/.env (nunca del
+# repo). La red es la de la pila principal (buskplu_backend, externa), así
+# que el servicio `db` es alcanzable por su nombre. No se definen puertos:
+# nada nuevo se publica en el host.
+#
+# Secretos: este fichero no contiene ninguno. AGE_RECIPIENT es la clave
+# PÚBLICA (puede vivir en el servidor); la PRIVADA jamás se copia al
+# servidor: solo se monta desde AGE_IDENTITY_HOST en la restauración.
+
+name: buskplu-backup
+
+services:
+  backup:
+    build:
+      context: ./backup
+      dockerfile: Dockerfile.backup
+    image: buskplu/backup:local
+    command: ["backup.sh"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?define DATABASE_URL in infra/.env}
+      AGE_RECIPIENT: ${AGE_RECIPIENT:?define AGE_RECIPIENT (age PUBLIC key) in infra/.env}
+      BACKUP_DIR: /backups
+      RETENTION_DAYS: ${RETENTION_DAYS:-30}
+    volumes:
+      # Cifrado en reposo (TDD §9): en /backups solo hay ficheros .age 0600.
+      - ${BACKUP_HOST_DIR:-./backups}:/backups
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks: [backend]
+
+  restore:
+    profiles: ["restore"]
+    image: buskplu/backup:local
+    build:
+      context: ./backup
+      dockerfile: Dockerfile.backup
+    command: ["restore.sh"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Destino: el propio servicio db de esta pila (o DATABASE_URL en .env
+      # apuntando a otro servidor). El nombre de la base destino va como
+      # argumento; restore.sh exige FORCE=1 si parece producción.
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:?define POSTGRES_USER in infra/.env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD in infra/.env}
+      AGE_IDENTITY: /keys/identity
+      FORCE: ${FORCE:-0}
+    volumes:
+      - ${BACKUP_HOST_DIR:-./backups}:/backups:ro
+      # Control humano: la identidad PRIVADA se monta solo para esta
+      # ejecución y desde fuera del servidor (AGE_IDENTITY_HOST).
+      - ${AGE_IDENTITY_HOST:?path to the age PRIVATE key, kept OFF the server}:/keys/identity:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks: [backend]
+
+networks:
+  # Red de la pila principal (proyecto «buskplu» de infra/docker-compose.yml).
+  backend:
+    external: true
+    name: buskplu_backend

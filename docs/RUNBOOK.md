@@ -185,16 +185,57 @@ esperado), se restaura la copia de seguridad previa al despliegue problemático
 
 ## 8. Copias de seguridad (T-107)
 
-T-107 automatiza `pg_dump` cifrado con `age` (clave privada fuera del
-servidor) con retención de 30 días y prueba de restauración trimestral
-(TDD §9, §11). Hasta entonces, copia manual mínima:
+`pg_dump` cifrado con `age` (TDD §9, §11). Regla de alojamiento de claves:
+
+- Al servidor SOLO la clave PÚBLICA: `AGE_RECIPIENT=age1…` en `infra/.env`.
+- La clave PRIVADA (`age.key`) JAMÁS se copia al servidor ni al repo: vive
+  en el portátil/USB/gestor de secretos del operador y solo se monta en el
+  contenedor durante una restauración (`AGE_IDENTITY_HOST`). Detalle y
+  variables: `infra/backup/README.md`.
+- `backup.sh` solo usa la pública: generar una copia nunca requiere la
+  privada, y rechaza una clave privada pasada como destinatario.
+
+### 8.1 Copia (una orden, desde `infra/`)
 
 ```sh
-docker compose exec -T db pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" \
-  | age -r "$AGE_PUBLIC_KEY" > "backup-$(date +%F).sql.age"
+docker compose -f docker-compose.backup.yml run --rm backup
 ```
 
-Guardado fuera del servidor; la restauración se prueba antes de contar con ella.
+Usa `DATABASE_URL` y `AGE_RECIPIENT` de `infra/.env`; escribe ficheros
+`<db>-AAAAMMDD-HHMMSS.sql.age` (0600, sello UTC) en `./backups`
+(`BACKUP_HOST_DIR` para otra ruta del host) y poda lo anterior a
+`RETENTION_DAYS` (30 por defecto). Programación diaria en el HOST
+cron/systemd timer — ejemplo y alternativa `docker run` en
+`infra/backup/README.md`. Las copias se replican además fuera del servidor
+tras cada ejecución.
+
+### 8.2 Restauración
+
+```sh
+AGE_IDENTITY_HOST=/ruta/off-server/age.key \
+  docker compose -f docker-compose.backup.yml run --rm restore \
+  /backups/<db>-AAAAMMDD-HHMMSS.sql.age buskplu_restored
+```
+
+Crea la base destino si no existe y restaura en una única transacción.
+Comprobar después los recuentos de filas frente al origen (con las
+semillas reales: `SELECT count(*) FROM stores` = 93).
+
+### 8.3 Control humano (obligatorio antes del primer uso en producción)
+
+1. Generar el par FUERA del servidor (`age-keygen -o age.key`) y guardar
+   la privada con copia fuera del servidor; al servidor solo
+   `AGE_RECIPIENT=age1…` en `infra/.env`.
+2. Ejecutar el ejercicio completo en entorno limpio:
+   `infra/backup/test-restore.sh` debe terminar en `PASS` (origen migrado y
+   semillado desde el repo, copia cifrada, restauración en un segundo
+   PostgreSQL limpio, recuentos idénticos y `stores = 93`).
+3. Confirmar que el directorio de copias solo contiene `.age` (ningún
+   plaintext) y que en el repo no aparece ninguna clave privada.
+4. Restaurar sobre un nombre que parece producción (`buskplu`, o que
+   contenga `prod`/`production`/`live`) se NIEGA sin `FORCE=1`: si algún
+   día hay que sobreescribir producción, `FORCE=1` es una decisión
+   explícita y consciente del operador, no un parámetro por defecto.
 
 ## 9. Exposición, seguridad y operación
 
