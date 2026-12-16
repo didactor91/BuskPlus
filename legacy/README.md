@@ -2,11 +2,13 @@
 
 Copia de referencia de BuskPlu v11 (`BuskPlu_v11.html`, solo lectura).
 
-El dataset de tiendas incrustado en el HTML (`<script type="application/json" id="data">`)
-fue sustituido por datos sintéticos de demostración para poder versionar el repositorio:
-los 93 registros conservan `shop_id`, `has_wifi` y la estructura de campos, mientras que
-nombre, dirección, coordenadas, teléfono y horario son ficticios. La marca visible se
-neutralizó (`Tiendas demo`).
+El HTML incrusta el dataset real de tiendas en `<script type="application/json" id="data">`
+(93 registros con `shop_id`, nombre, dirección, coordenadas, teléfono, horario y `has_wifi`).
+Las funciones de dominio (`parse`, `lneeds`, `lcalc`, `grp`, `sim`) son la referencia de
+comportamiento de `docs/03-DOMAIN-PLANNER-SPEC.md`.
 
-Las funciones de dominio (`parse`, `lneeds`, `lcalc`, `grp`, `sim`) no se tocaron y siguen
-siendo la referencia de comportamiento de `docs/03-DOMAIN-PLANNER-SPEC.md`.
+## Aviso de privacidad
+
+Contiene datos reales de establecimientos de un cliente. El repositorio debe permanecer
+privado; no publicar el archivo en un repositorio público ni desplegarlo como sitio
+público sin permiso del cliente (ver `docs/01-RFC.md`, §8 pregunta 5).

@@ -15,7 +15,7 @@ Nota: se interpretó "RDD" como **TDD** (Technical Design Document), el document
 | `docs/agents/REVIEW.md` | Guía para los revisores (risk, reliability, refuter, validator) |
 | `tasks/backlog.yaml` | Backlog ejecutable por fases, con dependencias y criterios de aceptación |
 | `tasks/_TEMPLATE.md` | Contrato de tarea que el orquestador entrega a cada subagente |
-| `legacy/BuskPlu_v11.html` | Referencia de comportamiento (solo lectura). Dataset de tiendas sustituido por datos demo (ver `legacy/README.md`) |
+| `legacy/BuskPlu_v11.html` | Referencia de comportamiento (solo lectura). Contiene datos reales de tiendas del cliente: mantener el repositorio privado |
 
 ## Cómo arrancar
 1. El contenido del kit ya está en la raíz de este repositorio.
