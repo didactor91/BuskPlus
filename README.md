@@ -1,5 +1,7 @@
 # BuskPlu Web
 
+Demo publicada: https://didactor91.github.io/BuskPlus/
+
 BuskPlu es una utilidad para conductores de camión que suministran a los supermercados
 Plusfresc. Reúne las tiendas, organiza la ruta y el plan semanal, calcula la colocación de
 la carga en el camión (muelles, columnas, vacíos y viajes internos) y registra viajes y
