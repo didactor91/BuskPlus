@@ -11,6 +11,7 @@ import { BaseElement } from '../../core/base-element.js';
 import { isAppleLikePlatform } from './maps-url.js';
 import { searchStores } from './store-search.js';
 import { STORES, type StaticStore } from './stores-data.js';
+import './bp-store-card.js';
 import type { BpStoreCard } from './bp-store-card.js';
 
 const TAG = 'bp-store-list';

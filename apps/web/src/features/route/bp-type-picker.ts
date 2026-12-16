@@ -54,12 +54,6 @@ export class BpTypePicker extends BaseElement {
     return TAG;
   }
 
-  constructor() {
-    super();
-    const style = document.createElement('style');
-    style.textContent = STYLE;
-    this.append(style);
-  }
 
   protected override onAttribute(name: string, _oldValue: string | null, newValue: string | null): void {
     if (name !== 'value') return;
@@ -84,6 +78,11 @@ export class BpTypePicker extends BaseElement {
   }
 
   override connectedCallback(): void {
+    if (!this.querySelector(':scope > style')) {
+      const style = document.createElement('style');
+      style.textContent = STYLE;
+      this.append(style);
+    }
     if (!this.#built) {
       this.#build();
       this.#built = true;
