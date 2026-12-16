@@ -36,7 +36,10 @@ export async function startAuthHarness(): Promise<AuthHarness> {
   return { config: authTestConfig(), db, sql: db.sql };
 }
 
-export async function stopAuthHarness(harness: AuthHarness): Promise<void> {
+export async function stopAuthHarness(harness: AuthHarness | undefined): Promise<void> {
+  if (harness === undefined) {
+    return;
+  }
   await stopTestDatabase(harness.db);
 }
 
@@ -107,7 +110,7 @@ export async function loginCookie(
 ): Promise<string> {
   const response = await app.inject({
     method: 'POST',
-    url: '/auth/login',
+    url: '/api/v1/auth/login',
     headers: { 'content-type': 'application/json', 'x-csrf-token': 'test-csrf' },
     payload: { email, password },
   });
