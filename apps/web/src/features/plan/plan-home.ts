@@ -11,7 +11,7 @@ import { PLAN_DAYS, PLAN_SHIFTS, planKey, type PlanWeek, type Weekday } from './
 import { createPlanStore } from './plan-store.js';
 import { indexedDbPlanAdapter } from './plan-adapter.js';
 import { createRouteStore } from '../route/route-store.js';
-import { localStorageRouteAdapter } from '../route/trips-adapter.js';
+import { routeAdapter } from '../route/trips-adapter.js';
 import type { RouteTrip } from '../route/route-model.js';
 import './bp-plan-week.js';
 import type { BpPlanWeek, BpPlanWeekLoadDetail, BpPlanWeekSaveDetail } from './bp-plan-week.js';
@@ -28,7 +28,7 @@ const dayLabel = (day: Weekday): string => PLAN_DAYS[day - 1] ?? '';
 
 export class BpPlanHome extends BaseElement {
   #planStore = createPlanStore(indexedDbPlanAdapter());
-  #routeStore = createRouteStore(localStorageRouteAdapter());
+  #routeStore = createRouteStore(routeAdapter());
   #built = false;
 
   static get is(): string {

@@ -7,6 +7,7 @@ import '../route/route-home.js';
 import '../plan/plan-home.js';
 import './library-home.js';
 import { indexedDbPlanAdapter } from '../plan/plan-adapter.js';
+import { idbDelete } from '../../storage/indexeddb.js';
 import { indexedDbLibraryAdapter } from './library-adapter.js';
 import { encryptJson } from './backup-crypto.js';
 import { buildBackupPayload } from './backup.js';
@@ -76,7 +77,8 @@ const messageOf = (home: HTMLElement): string =>
 const persistedLibrary = async (): Promise<LibraryState> =>
   (await indexedDbLibraryAdapter().load()) ?? { items: [] };
 
-afterEach(() => {
+afterEach(async () => {
+  await idbDelete('trips', ROUTE_KEY);
   localStorage.removeItem(ROUTE_KEY);
   vi.unstubAllGlobals();
 });

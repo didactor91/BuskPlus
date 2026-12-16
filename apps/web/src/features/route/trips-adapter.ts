@@ -8,6 +8,7 @@
 import { loadTypeSchema, tripKindSchema } from '@buskplu/schema';
 import type { LoadType } from '@buskplu/schema';
 import type { PersistenceAdapter } from '../../core/store.js';
+import { indexedDbAdapter } from '../../storage/indexeddb.js';
 import type { RouteState, RouteStop, RouteTrip } from './route-model.js';
 
 export const ROUTE_STORAGE_KEY = 'buskplu-route';
@@ -40,6 +41,35 @@ export function localStorageRouteAdapter(key: string = ROUTE_STORAGE_KEY): Persi
       const store = storage();
       if (!store) return;
       store.setItem(key, JSON.stringify(state));
+    },
+  };
+}
+
+/**
+ * Route adapter for the app (TDD §5.3): IndexedDB `trips` store is the source
+ * of truth. The legacy localStorage key is still read as a migration path
+ * (v11 parity, TDD §12) and mirrored on save so backups/exports keep working.
+ */
+export function routeAdapter(key: string = ROUTE_STORAGE_KEY): PersistenceAdapter<RouteState> {
+  const legacy = localStorageRouteAdapter(key);
+  const idb = indexedDbAdapter<RouteState>({
+    store: 'trips',
+    key,
+    validate: (value) => validateState(value),
+  });
+  return {
+    load: async (): Promise<RouteState | null> => {
+      const fromLegacy = await legacy.load();
+      if (fromLegacy !== null) {
+        await idb.save(fromLegacy);
+        return fromLegacy;
+      }
+      return idb.load();
+    },
+    save: async (state: RouteState): Promise<void> => {
+      const mirror = legacy.save(state);
+      const primary = idb.save(state);
+      await Promise.all([primary, mirror]);
     },
   };
 }
