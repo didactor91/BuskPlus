@@ -43,7 +43,7 @@ interface LoginCall {
 async function callLogin(app: FastifyInstance, call: LoginCall): Promise<InjectResult> {
   return app.inject({
     method: 'POST',
-    url: '/auth/login',
+    url: '/api/v1/auth/login',
     remoteAddress: call.remoteAddress,
     headers: {
       'content-type': 'application/json',
@@ -157,7 +157,7 @@ describe('POST /auth/login (TDD §8)', () => {
 
     const response = await app.inject({
       method: 'POST',
-      url: '/auth/login',
+      url: '/api/v1/auth/login',
       headers: { 'content-type': 'application/json', 'x-csrf-token': 'test-csrf' },
       payload: { email: 'a@b.co' },
     });
@@ -204,7 +204,7 @@ describe('POST /auth/logout (TDD §8)', () => {
 
     const logout = await app.inject({
       method: 'POST',
-      url: '/auth/logout',
+      url: '/api/v1/auth/logout',
       headers: { 'x-csrf-token': 'test-csrf', cookie },
     });
 
@@ -216,7 +216,7 @@ describe('POST /auth/logout (TDD §8)', () => {
     const counts = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM sessions WHERE user_id = ${userId}`;
     expect(first(counts).n).toBe(0);
 
-    const me = await app.inject({ method: 'GET', url: '/me', headers: { cookie } });
+    const me = await app.inject({ method: 'GET', url: '/api/v1/me', headers: { cookie } });
     expect(me.statusCode).toBe(401);
 
     const audits = await h.sql<{ action: string }[]>`SELECT action FROM audit_log WHERE actor_id = ${userId} ORDER BY id`;
@@ -228,7 +228,7 @@ describe('POST /auth/logout (TDD §8)', () => {
 
     const response = await app.inject({
       method: 'POST',
-      url: '/auth/logout',
+      url: '/api/v1/auth/logout',
       headers: { 'x-csrf-token': 'test-csrf' },
     });
 
@@ -240,7 +240,7 @@ describe('GET /me (TDD §8)', () => {
   it('requires a session', async () => {
     const app = makeAuthApp(h);
 
-    const response = await app.inject({ method: 'GET', url: '/me' });
+    const response = await app.inject({ method: 'GET', url: '/api/v1/me' });
 
     expect(response.statusCode).toBe(401);
     expect(response.json()).toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
@@ -251,7 +251,7 @@ describe('GET /me (TDD §8)', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: '/me',
+      url: '/api/v1/me',
       headers: { cookie: `${SESSION_COOKIE_NAME}=not-a-real-token` },
     });
 
@@ -270,7 +270,7 @@ describe('GET /me (TDD §8)', () => {
 
     const me = await app.inject({
       method: 'GET',
-      url: '/me',
+      url: '/api/v1/me',
       headers: { cookie: sessionCookieHeader(login) },
     });
 
@@ -287,7 +287,7 @@ describe('GET /me (TDD §8)', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: '/me',
+      url: '/api/v1/me',
       headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` },
     });
 
@@ -314,7 +314,7 @@ describe('security invariants (TDD §9)', () => {
 
     const noHeader = await app.inject({
       method: 'POST',
-      url: '/auth/login',
+      url: '/api/v1/auth/login',
       headers: { 'content-type': 'application/json' },
       payload: { email: 'a@b.co', password: 'x' },
     });
@@ -323,7 +323,7 @@ describe('security invariants (TDD §9)', () => {
 
     const crossOrigin = await app.inject({
       method: 'POST',
-      url: '/auth/login',
+      url: '/api/v1/auth/login',
       headers: { 'content-type': 'application/json', 'x-csrf-token': 't', origin: 'https://evil.example' },
       payload: { email: 'a@b.co', password: 'x' },
     });
@@ -332,7 +332,7 @@ describe('security invariants (TDD §9)', () => {
 
     const sameOrigin = await app.inject({
       method: 'POST',
-      url: '/auth/login',
+      url: '/api/v1/auth/login',
       headers: {
         'content-type': 'application/json',
         'x-csrf-token': 't',
@@ -343,7 +343,7 @@ describe('security invariants (TDD §9)', () => {
     });
     expect(sameOrigin.statusCode).toBe(401); // passes CSRF, reaches the auth logic
 
-    const read = await app.inject({ method: 'GET', url: '/me' });
+    const read = await app.inject({ method: 'GET', url: '/api/v1/me' });
     expect(read.statusCode).toBe(401); // UNAUTHENTICATED, not CSRF_FAILED
     expect(read.json().code).toBe('UNAUTHENTICATED');
   });
