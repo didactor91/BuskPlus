@@ -111,7 +111,7 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
 
   const ipRate = rateLimitPreHandler(ipLimiter);
 
-  app.post('/auth/login', { preHandler: ipRate }, async (request, reply) => {
+  app.post('/api/v1/auth/login', { preHandler: ipRate }, async (request, reply) => {
     const parsed = LOGIN_BODY_SCHEMA.safeParse(request.body);
     if (!parsed.success) {
       throw validationError(formatIssues(parsed.error.issues));
@@ -169,7 +169,7 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
     return { user: { id: user.id, role: toRole(user.role), name: user.name } };
   });
 
-  app.post('/auth/logout', { preHandler: ipRate }, async (request, reply) => {
+  app.post('/api/v1/auth/logout', { preHandler: ipRate }, async (request, reply) => {
     const token = parseSessionCookie(request.headers.cookie);
     if (token !== null) {
       const user = await findSession(sql, token);
@@ -187,7 +187,7 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
     return reply.status(204).send();
   });
 
-  app.get('/me', { preHandler: authGuard(sql) }, async (request) => {
+  app.get('/api/v1/me', { preHandler: authGuard(sql) }, async (request) => {
     const user = requireUser(request);
     const rows = await sql<{ email_enc: Buffer }[]>`SELECT email_enc FROM users WHERE id = ${user.id}`;
     const row = rows[0];
