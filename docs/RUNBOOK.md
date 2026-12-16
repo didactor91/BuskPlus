@@ -13,10 +13,11 @@ Referencias: RFC §5.1 (arquitectura), TDD §5.4 (presupuestos), §8 (API), §9
 | Pieza | Fichero | Rol |
 |---|---|---|
 | Compose | `infra/docker-compose.yml` | `db` (postgres:16, volumen persistente `buskplu_db-data`), `migrate` (one-shot), `api`, `caddy` (perfil `standalone`) |
-| Override modo B | `infra/docker-compose.alongside.yml` | añade la API a la red del proxy existente; nuestro Caddy no arranca |
+| Override modo B | `infra/docker-compose.alongside.yml` | añade la API a la red del proxy existente con el alias estable `buskplu-api`; nuestro Caddy no arranca |
 | Imagen API | `infra/Dockerfile.api` | multi-stage: build tsup del monorepo, runtime node 22 slim, usuario no root |
 | CLI migraciones | `infra/api/migrate-cli.ts` | ejecuta migraciones y semillas idempotentes antes de arrancar la API |
 | Caddy | `infra/caddy/Caddyfile` + `infra/caddy/sites/*.caddy` | TLS automático, estáticos, proxy `/api`, cabeceras (TDD §9) |
+| Ejemplos multi-sitio (T-031) | `infra/caddy/sites/buskplu-admin.caddy.example`, `infra/caddy/integrations/other-caddy-buskplu.caddy.example` | segundo sitio/subdominio y snippet listo para el Caddy del otro proyecto (§10) |
 | Despliegue CI | `.github/workflows/deploy.yml` | build + push GHCR + SSH (`pull && up -d`), rollback por etiqueta |
 
 **Cómo llegan los estáticos de la web**: no se hornean en ninguna imagen. El
@@ -40,6 +41,8 @@ fichero nada arranca: la configuración de la API se valida con zod y falla al
 inicio (TDD §6), y `scripts/preflight.sh` lo exige. Claves:
 
 - `BUSKPLU_DOMAIN` — dominio público (lo consume `sites/*.caddy` vía `{$VAR}`).
+- `BUSKPLU_ADMIN_DOMAIN` — opcional, solo si se instala el segundo sitio de
+  ejemplo (§10.1); cada sitio nuevo lleva su propia variable.
 - `BUSKPLU_API_IMAGE` — imagen GHCR (`ghcr.io/<owner>/buskplu-api:main`).
 - `POSTGRES_PASSWORD` / `DATABASE_URL` — la contraseña va URL-encodida en la
   URL y debe coincidir con `POSTGRES_PASSWORD`.
@@ -102,8 +105,9 @@ Redes de seguridad añadidas para que ningún paso «pase en silencio»:
      sitio equivalente con las mismas cabeceras del §9.
   2. *Loopback del host*: sin red compartida, el otro Caddy proxifica a
      `http://127.0.0.1:API_LOCAL_PORT`. Aislamiento máximo, un salto más.
-- T-031 (multi-dominio/subdominio) se construye sobre la estructura §10 sin
-  tocar el compose.
+- T-031 (multi-dominio/subdominio) se construye sobre la estructura §10; el
+  override añade además el alias estable `buskplu-api` en la red compartida
+  para que el proxy existente tenga un upstream DNS fijo.
 
 ## 5. Primer despliegue manual (reproducible)
 
@@ -213,15 +217,137 @@ Guardado fuera del servidor; la restauración se prueba antes de contar con ella
 - **No hay secretos en el repo**: `infra/.env` vive solo en el servidor;
   `env.example` lleva placeholders que fallan si se usan tal cual.
 
-## 10. Multi-dominio y preparación para T-031
+## 10. Multi-dominio y subdominios (T-031 · S3)
 
-`Caddyfile` global solo declara opciones (ACME opcional) e importa
-`/etc/caddy/sites/*.caddy`. Cada sitio es un fichero autónomo con dominio por
-entorno (`{$BUSKPLU_DOMAIN}`), así que:
+Estructura multi-sitio operativa: el `Caddyfile` global solo declara opciones
+(ACME opcional) e importa `/etc/caddy/sites/*.caddy`; cada sitio es un
+fichero autónomo con el dominio por entorno (`{$VAR}`, nunca hardcodeado).
+Regla simple: **un dominio = un fichero en `sites/` + una variable en
+`infra/.env`**. Ejemplos incluidos:
 
-- añadir un subdominio = añadir `sites/<algo>.caddy` con su `{$VAR}` y la
-  variable en `infra/.env`;
-- dar servicio a otro proyecto del mismo servidor (o al revés) = otro fichero
-  de sitio, sin tocar el nuestro;
-- T-031 formaliza el reparto multi-sitio (detalles de compartición) sobre
-  esta estructura sin cambiar el compose ni el Caddyfile global.
+| Ejemplo | Qué demuestra |
+|---|---|
+| `sites/buskplu.caddy.example` | sitio principal (PWA + `/api`) |
+| `sites/buskplu-admin.caddy.example` | segundo sitio/subdominio servido por el mismo Caddy |
+| `integrations/other-caddy-buskplu.caddy.example` | snippet listo para el Caddy del OTRO proyecto (modo B, §10.4) |
+
+### 10.1 Añadir un dominio o subdominio (modo A)
+
+1. **DNS**: registro A/AAAA del nuevo nombre → IP del servidor
+   (`dig +short <dominio>`).
+2. **Fichero de sitio**: `cp caddy/sites/buskplu.caddy.example
+   caddy/sites/<nombre>.caddy` (o el de admin) y adaptar; el dominio va como
+   `{$NUEVA_VAR}`.
+3. **Variable**: `NUEVA_VAR=<dominio real>` en `infra/.env`.
+4. **Validar sin tocar tráfico**:
+   ```sh
+   docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+   ```
+   Si falla, corregir y revalidar: el sitio en producción no se ve afectado
+   hasta el paso 5.
+5. **Aplicar**:
+   - Variable ya presente en el contenedor → recarga sin downtime:
+     ```sh
+     docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+     ```
+   - Variable NUEVA → el `reload` relee el fichero pero las variables viven
+     en el entorno del proceso: recrear primero el contenedor
+     (`docker compose up -d caddy`; breve ventana, los certificados
+     persisten en `caddy-data`).
+   Un `{$VAR}` sin definir se expande a vacío y la configuración no compila:
+   el fallo es ruidoso, nunca un dominio vacío silencioso.
+6. **Verificar**: `curl -I https://<dominio>` (TLS + cabeceras TDD §9).
+
+### 10.2 DNS y ACME
+
+- Cada bloque emite su certificado (HTTP-01/TLS-ALPN) al recargar; el DNS
+  debe resolver públicamente ANTES. Errores de emisión:
+  `docker compose logs caddy`.
+- HTTP-01 necesita el puerto 80 abierto al mundo: otra razón por la que solo
+  hay un dueño de 80/443 (§10.3).
+- Nombre NO público (p. ej. `admin.lan`): `tls internal` en ese bloque (CA
+  local de Caddy); no mezclarlo con dominios públicos en el mismo bloque.
+- Wildcard (`*.dominio`): exige DNS-01 y un plugin de proveedor DNS que
+  `caddy:2-alpine` no incluye; el patrón soportado es un dominio explícito
+  por fichero.
+- Cuenta ACME opcional: `ACME_EMAIL` en `infra/.env`.
+
+### 10.3 Convivencia: solo un dueño de 80/443
+
+- Regla: exactamente un proceso publica 80 y 443 en el host. Nuestro Caddy
+  solo en modo A (perfil `standalone`); en modo B el dueño es el proxy del
+  otro proyecto y nuestro `caddy` ni siquiera se define fuera del perfil.
+- Cómo detectar conflictos antes de arrancar:
+  ```sh
+  ss -ltnp | grep -E ':(80|443)\b'                               # host
+  docker ps --format '{{.Names}}\t{{.Ports}}' | grep -E '443->'   # contenedor
+  docker network ls && docker network inspect <red-candidata>    # red compartida
+  ```
+- Forzar el modo A con los puertos ocupados hace fallar
+  `docker compose up` con `port is already allocated`: es el fallo buscado
+  (§4). Nunca se «liberan» puertos ajenos ni se cambian los nuestros en
+  silencio.
+- En modo B nunca se arranca un segundo Caddy para BuskPlu: §10.4.
+
+### 10.4 Integración con el Caddy existente del otro proyecto (modo B)
+
+El proxy que YA posee 80/443 sirve BuskPlu (estáticos + `/api`) sin segundo
+Caddy, con el snippet
+`infra/caddy/integrations/other-caddy-buskplu.caddy.example` (cabeceras
+idénticas a TDD §9):
+
+1. **Red compartida**: crearla o reutilizar la del otro proyecto:
+   ```sh
+   docker network ls
+   docker network create buskplu-proxy    # si no existe una compartida
+   ```
+2. **Nuestra API en la red** (solo `api`; `db` nunca sale de `backend`):
+   en `infra/.env`:
+   ```
+   PROXY_NETWORK=buskplu-proxy
+   COMPOSE_FILE=docker-compose.yml:docker-compose.alongside.yml
+   # COMPOSE_PROFILES=standalone   ← comentada en modo B
+   ```
+   `docker compose up -d` arranca solo `db`/`migrate`/`api`. En la red
+   compartida la API es `http://buskplu-api:3000` (alias estable definido en
+   `docker-compose.alongside.yml`).
+3. **El otro Caddy** (en su compose, servicio `caddy`):
+   - redes: la suya + `buskplu-proxy` (`external: true`);
+   - estáticos: `- /ruta/a/buskplu/infra/web-dist:/srv/buskplu/web:ro`
+     (sincronizados por CI a `infra/web-dist`, §1; no se hornean en imagen);
+   - entorno: `BUSKPLU_DOMAIN=<dominio real>` (alimenta `{$BUSKPLU_DOMAIN}`).
+4. **Importar el snippet**: copiarlo al directorio de sitios del otro Caddy
+   (p. ej. `sites/buskplu.caddy` si usa el mismo patrón de import) o pegar
+   el bloque en su Caddyfile; validar y recargar EL SUYO:
+   ```sh
+   docker compose -f <compose-del-otro> exec caddy \
+     caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+   docker compose -f <compose-del-otro> exec caddy \
+     caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+   ```
+5. **Verificar**:
+   ```sh
+   curl -I https://$BUSKPLU_DOMAIN                    # TLS + cabeceras TDD §9
+   curl -fsS https://$BUSKPLU_DOMAIN/api/v1/stores    # /api → nuestra API
+   docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' <id-api>
+   ```
+6. **Qué queda interno**: `api:3000` solo dentro de docker (host:
+   `127.0.0.1:API_LOCAL_PORT`); `db` sin puertos; `/healthz` y `/readyz`
+   sin exponer por proxy.
+7. **Alternativa por loopback** (sin red compartida, §4): el otro Caddy
+   proxifica a `http://127.0.0.1:API_LOCAL_PORT` (cambiar el upstream del
+   bloque); aislamiento máximo, un salto más.
+
+### 10.5 Rollback (multi-dominio y modo B)
+
+- **Quitar un dominio**: borrar `sites/<nombre>.caddy` y recargar (§10.1.5);
+  el certificado permanece en `caddy-data` hasta caducar, sin impacto.
+  Volver = restaurar el fichero desde el `.example` y recargar.
+- **Dejar el modo B** (el otro proxy deja de servir BuskPlu), en orden:
+  1. quitar el bloque importado del Caddy del otro proyecto y recargarlo;
+  2. `docker compose down` en `infra/` (solo nuestros servicios; la red
+     externa no se toca);
+  3. decidir el modo en `infra/.env` (comentar `COMPOSE_FILE` y restaurar
+     `COMPOSE_PROFILES=standalone` para el modo A) y `docker compose up -d`.
+- **Volver a una imagen anterior**: §7 (etiqueta `sha-<hash>`); las
+  migraciones son solo hacia adelante (§7).
