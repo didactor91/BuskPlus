@@ -200,6 +200,47 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
       row.email_enc,
       config.appEncKeys,
     ).toString('utf8');
-    return { id: user.id, role: user.role, name: user.name, email };
+    return {
+      id: user.id,
+      role: user.role,
+      name: user.name,
+      email,
+      ...(await loadDriverContext(sql, user.id)),
+    };
   });
+
+  app.get('/api/v1/trucks', { preHandler: authGuard(sql) }, async () => {
+    const rows = await sql<{ id: string; plate: string; alias: string | null }[]>`
+      SELECT id, plate, alias FROM trucks WHERE active = true ORDER BY plate`;
+    return {
+      trucks: rows.map((row) => ({
+        id: row.id,
+        label: row.alias !== null && row.alias !== '' ? `${row.plate} (${row.alias})` : row.plate,
+      })),
+    };
+  });
+}
+
+/** Driver defaults and client membership used by the publish flow (TDD §8). */
+async function loadDriverContext(
+  sql: Sql,
+  userId: string,
+): Promise<{
+  defaultTruckId: string | null;
+  defaultClientId: string | null;
+  clients: { id: string; name: string }[];
+}> {
+  const prefs = await sql<{ default_truck_id: string | null; default_client_id: string | null }[]>`
+    SELECT default_truck_id, default_client_id FROM users WHERE id = ${userId}`;
+  const pref = prefs[0];
+  const clients = await sql<{ id: string; name: string }[]>`
+    SELECT c.id, c.name FROM clients c
+    JOIN user_clients uc ON uc.client_id = c.id
+    WHERE uc.user_id = ${userId}
+    ORDER BY c.name`;
+  return {
+    defaultTruckId: pref?.default_truck_id ?? null,
+    defaultClientId: pref?.default_client_id ?? null,
+    clients,
+  };
 }
