@@ -1,6 +1,24 @@
-# BuskPlu Web · kit de desarrollo con orquestador y subagentes
+# BuskPlu Web
 
-Nota: se interpretó "RDD" como **TDD** (Technical Design Document), el documento que pediste junto al RFC. Si querías un documento de requisitos, están en RFC §4.
+BuskPlu es una utilidad para conductores de camión que suministran a los supermercados
+Plusfresc. Reúne las tiendas, organiza la ruta y el plan semanal, calcula la colocación de
+la carga en el camión (muelles, columnas, vacíos y viajes internos) y registra viajes y
+repostajes. La versión actual es `legacy/BuskPlu_v11.html` (un único HTML con datos en
+`localStorage`); este repositorio contiene el kit de desarrollo para convertirlo en una
+aplicación web modular con servidor propio.
+
+Nota: se interpretó "RDD" como **TDD** (Technical Design Document), el documento que
+acompaña al RFC. Si querías un documento de requisitos, están en RFC §4.
+
+## Datos de tiendas
+
+El listado de tiendas es público y procede de la web de Plusfresc, que expone los datos
+de cada tienda en JSON, por ejemplo:
+
+- `https://www.plusfresc.cat/wp-json/plusfresc-api/v1/shop-details/44`
+
+`legacy/BuskPlu_v11.html` incrusta una instantánea de esos datos (93 tiendas con nombre,
+dirección, teléfono, horario, coordenadas y servicios).
 
 ## Contenido
 | Archivo | Para qué |
@@ -15,7 +33,7 @@ Nota: se interpretó "RDD" como **TDD** (Technical Design Document), el document
 | `docs/agents/REVIEW.md` | Guía para los revisores (risk, reliability, refuter, validator) |
 | `tasks/backlog.yaml` | Backlog ejecutable por fases, con dependencias y criterios de aceptación |
 | `tasks/_TEMPLATE.md` | Contrato de tarea que el orquestador entrega a cada subagente |
-| `legacy/BuskPlu_v11.html` | Referencia de comportamiento (solo lectura). Contiene datos reales de tiendas del cliente: mantener el repositorio privado |
+| `legacy/BuskPlu_v11.html` | Referencia de comportamiento (solo lectura); instantánea de los datos públicos de tiendas |
 
 ## Cómo arrancar
 1. El contenido del kit ya está en la raíz de este repositorio.
