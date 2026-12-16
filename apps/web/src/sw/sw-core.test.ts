@@ -208,7 +208,6 @@ describe('sw-core: network-first handler', () => {
       request: makeRequest('/plan'),
       caches: harness.caches,
       strategy: 'network-first',
-      fallbackCacheName: PRECACHE_NAME,
       navigationFallbackUrl: `${ORIGIN}/index.html`,
       fetchImpl: async () => {
         throw new Error('offline');
