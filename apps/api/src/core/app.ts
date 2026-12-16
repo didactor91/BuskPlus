@@ -13,6 +13,7 @@ import { appErrorSchema } from '@buskplu/schema';
 
 import { registerCatalog } from '../catalog';
 import { registerAuth, type AuthRoutesOptions } from '../auth';
+import { registerAdmin, type AdminRoutesOptions } from '../admin';
 import { registerPlans, type PlansRoutesOptions } from '../plans';
 import { registerSync, type SyncRoutesOptions } from '../sync';
 import { registerTrips, type TripsRoutesOptions } from '../trips';
@@ -30,10 +31,13 @@ declare module 'fastify' {
 export interface AppOptions {
   readonly logger?: Logger;
   readonly readiness?: ReadinessRegistry;
-  /** Postgres connection enabling the auth (T-102), catalog (T-103) and plan/trip/sync (T-105) modules; absent in lightweight apps/tests. */
+  /** Postgres connection enabling the auth (T-102), admin (T-200), catalog
+   * (T-103) and plan/trip/sync (T-105) modules; absent in lightweight apps/tests. */
   readonly sql?: Sql;
   /** Overrides for the auth module (rate limit budgets, session TTL, …). */
   readonly auth?: Partial<AuthRoutesOptions>;
+  /** Overrides for the T-200 admin module (rate limit budgets). */
+  readonly admin?: Partial<AdminRoutesOptions>;
   /** Overrides for the T-105 write modules (rate limit budgets). */
   readonly plans?: Partial<PlansRoutesOptions>;
   readonly trips?: Partial<TripsRoutesOptions>;
@@ -87,6 +91,7 @@ export function buildApp(config: AppConfig, options: AppOptions = {}): FastifyIn
   // and the existing tests stay unchanged.
   if (options.sql !== undefined) {
     registerAuth(app, { ...options.auth, config, sql: options.sql });
+    registerAdmin(app, { ...options.admin, config, sql: options.sql });
     registerCatalog(app, { sql: options.sql });
     registerPlans(app, { ...options.plans, sql: options.sql });
     registerTrips(app, { ...options.trips, config, sql: options.sql });
