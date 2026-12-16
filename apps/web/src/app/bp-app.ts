@@ -26,6 +26,13 @@ const TAB_ROUTES: readonly TabRoute[] = [
   { value: 'carga', label: 'Carga', path: '/carga', load: lazyView('bp-carga-view', () => import('./views/carga-view.js')) },
 ];
 
+/** Public informative landing (T-230, RFC FR-P1): its own route, not a tab. */
+const LANDING_ROUTE: RouteDefinition = {
+  path: '/bienvenida',
+  title: 'Bienvenida',
+  load: lazyView('bp-landing-view', () => import('./views/landing-view.js')),
+};
+
 function lazyView(tag: string, load: () => Promise<unknown>): () => Promise<HTMLElement> {
   return async () => {
     await load();
@@ -34,7 +41,7 @@ function lazyView(tag: string, load: () => Promise<unknown>): () => Promise<HTML
 }
 
 const routeDefinitions = (): readonly RouteDefinition[] =>
-  TAB_ROUTES.map((route) => ({ path: route.path, title: route.label, load: route.load }));
+  [...TAB_ROUTES.map((route) => ({ path: route.path, title: route.label, load: route.load })), LANDING_ROUTE];
 
 const valueForPath = (path: string): string => {
   const match = TAB_ROUTES.find((route) => route.path === path);
@@ -82,6 +89,30 @@ export class BpApp extends BaseElement {
       TAB_ROUTES.map((route) => ({ value: route.value, label: route.label })),
     ));
     header.append(title, tabs);
+    // Visible entry point to the landing (T-230): an ordinary link, kept
+    // out of the tab list so the app tabs stay untouched. Inline styles
+    // because app.css is shared shell styling this feature must not edit.
+    const landingLink = document.createElement('a');
+    landingLink.className = 'bp-landing-link';
+    landingLink.href = '/bienvenida';
+    landingLink.dataset.route = '';
+    landingLink.textContent = 'Info';
+    Object.assign(landingLink.style, {
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: '44px',
+      minWidth: '44px',
+      margin: '8px 0 12px',
+      padding: '0 14px',
+      border: '1px solid var(--line)',
+      borderRadius: 'var(--r-s)',
+      background: 'var(--surface)',
+      color: 'var(--accent-text)',
+      font: 'inherit',
+      fontWeight: '600',
+      textDecoration: 'none',
+    });
     const main = document.createElement('main');
     main.id = 'bp-main';
     main.className = 'bp-main';
@@ -89,7 +120,7 @@ export class BpApp extends BaseElement {
     const outlet = document.createElement('div');
     outlet.className = 'bp-outlet';
     main.append(outlet);
-    this.append(skip, header, main);
+    this.append(skip, header, landingLink, main);
   }
 
   #startRouter(): void {
