@@ -10,8 +10,14 @@
   },
   "dependencies": {
     "@buskplu/schema": "^0.1.0",
+    "@node-rs/argon2": "^2.2.2",
     "fastify": "^5.12.10",
     "pino": "^10.4.0",
+    "postgres": "^4.3.0",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "testcontainers": "^12.2.3"
   }
 }
