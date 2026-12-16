@@ -16,3 +16,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+
+  # T-026: accessibility (axe) and performance (Lighthouse CI) audits on the
+  # production build. Kept as a separate job so `check` semantics are intact.
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium for Playwright and Lighthouse
+        run: npx playwright install --with-deps chromium
+      - run: npm run audit:a11y
+      - run: npm run audit:lighthouse

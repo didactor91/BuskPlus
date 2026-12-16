@@ -20,6 +20,8 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "build": "npm run build --workspaces --if-present",
+    "audit:lighthouse": "npx vite build apps/web --config apps/web/vite.config.ts && CHROME_PATH=${CHROME_PATH:-$(ls ~/.cache/ms-playwright/chromium-*/chrome-linux/chrome 2>/dev/null | head -1)} lhci autorun --config=lighthouserc.json",
+    "audit:a11y": "npx vite build apps/web --config apps/web/vite.config.ts && npx playwright test --config tests/a11y/playwright.config.ts",
     "check": "npm run lint && npm run typecheck && npm run test:coverage && npm run build"
   },
   "devDependencies": {
