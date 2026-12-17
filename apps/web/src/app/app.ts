@@ -1,0 +1,1 @@
+import './bp-app.js';
