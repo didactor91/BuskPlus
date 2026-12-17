@@ -275,7 +275,15 @@ describe('GET /me (TDD §8)', () => {
     });
 
     expect(me.statusCode).toBe(200);
-    expect(me.json()).toEqual({ id: userId, role: 'employee', name: 'Dana', email: 'dana@example.com' });
+    expect(me.json()).toEqual({
+      id: userId,
+      role: 'employee',
+      name: 'Dana',
+      email: 'dana@example.com',
+      defaultTruckId: null,
+      defaultClientId: null,
+      clients: [],
+    });
   });
 
   it('rejects an expired session', async () => {
@@ -369,5 +377,53 @@ describe('security invariants (TDD §9)', () => {
       throw new Error('login did not set a session cookie');
     }
     expect(login.body).not.toContain(token.slice(-8));
+  });
+});
+
+describe('driver context and trucks (TDD §8)', () => {
+  it('exposes defaults, client membership and active trucks', async () => {
+    const truck = first(
+      await h.sql<{ id: string }[]>`INSERT INTO trucks (plate, alias) VALUES ('1234ABC', 'Volvo') RETURNING id`,
+    );
+    const client = first(
+      await h.sql<{ id: string }[]>`INSERT INTO clients (name) VALUES ('ContextClient') RETURNING id`,
+    );
+    const userId = await seedUser(h.sql, h.config, {
+      email: 'dora@example.com',
+      password: 'pw-dora',
+      role: 'driver',
+      name: 'Dora',
+    });
+    await h.sql`UPDATE users SET default_truck_id = ${truck.id}, default_client_id = ${client.id} WHERE id = ${userId}`;
+    await h.sql`INSERT INTO user_clients (user_id, client_id) VALUES (${userId}, ${client.id})`;
+    const app = makeAuthApp(h);
+    const login = await callLogin(app, { email: 'dora@example.com', password: 'pw-dora' });
+
+    const me = await app.inject({
+      method: 'GET',
+      url: '/api/v1/me',
+      headers: { cookie: sessionCookieHeader(login) },
+    });
+    expect(me.statusCode).toBe(200);
+    expect(me.json()).toMatchObject({
+      id: userId,
+      role: 'driver',
+      defaultTruckId: truck.id,
+      defaultClientId: client.id,
+    });
+    expect(me.json().clients).toEqual(expect.arrayContaining([{ id: client.id, name: 'ContextClient' }]));
+
+    const trucks = await app.inject({
+      method: 'GET',
+      url: '/api/v1/trucks',
+      headers: { cookie: sessionCookieHeader(login) },
+    });
+    expect(trucks.statusCode).toBe(200);
+    expect(trucks.json().trucks).toEqual(
+      expect.arrayContaining([{ id: truck.id, label: '1234ABC (Volvo)' }]),
+    );
+
+    const anon = await app.inject({ method: 'GET', url: '/api/v1/trucks' });
+    expect(anon.statusCode).toBe(401);
   });
 });
