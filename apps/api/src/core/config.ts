@@ -26,75 +26,69 @@ export interface AppConfig {
   readonly appBidxKey?: Uint8Array;
 }
 
-const PORT_SCHEMA = z
-  .string()
-  .transform((value, ctx) => {
-    const port = Number(value);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+const PORT_SCHEMA = z.string().transform((value, ctx) => {
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'must be an integer between 1 and 65535',
+    });
+    return z.NEVER;
+  }
+  return port;
+});
+
+const ENC_KEYS_SCHEMA = z.string().transform((value, ctx): readonly EncKey[] => {
+  const keys: EncKey[] = [];
+  const seenIds = new Set<string>();
+  for (const part of value.split(',')) {
+    const separator = part.indexOf(':');
+    if (separator <= 0) {
       ctx.addIssue({
         code: 'custom',
-        message: 'must be an integer between 1 and 65535',
+        message: `each key must be "id:base64key", got "${part}"`,
       });
       return z.NEVER;
     }
-    return port;
-  });
-
-const ENC_KEYS_SCHEMA = z
-  .string()
-  .transform((value, ctx): readonly EncKey[] => {
-    const keys: EncKey[] = [];
-    const seenIds = new Set<string>();
-    for (const part of value.split(',')) {
-      const separator = part.indexOf(':');
-      if (separator <= 0) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `each key must be "id:base64key", got "${part}"`,
-        });
-        return z.NEVER;
-      }
-      const id = part.slice(0, separator);
-      const base64 = part.slice(separator + 1);
-      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
-        ctx.addIssue({ code: 'custom', message: `key "${id}" is not valid base64` });
-        return z.NEVER;
-      }
-      const key = Buffer.from(base64, 'base64');
-      if (key.byteLength !== 32) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `key "${id}" must decode to 32 bytes (AES-256), got ${key.byteLength}`,
-        });
-        return z.NEVER;
-      }
-      if (seenIds.has(id)) {
-        ctx.addIssue({ code: 'custom', message: `duplicate key id "${id}"` });
-        return z.NEVER;
-      }
-      seenIds.add(id);
-      keys.push({ id, key: new Uint8Array(key) });
-    }
-    return keys;
-  });
-
-const BIDX_KEY_SCHEMA = z
-  .string()
-  .transform((value, ctx): Uint8Array => {
-    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
-      ctx.addIssue({ code: 'custom', message: 'APP_BIDX_KEY is not valid base64' });
+    const id = part.slice(0, separator);
+    const base64 = part.slice(separator + 1);
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
+      ctx.addIssue({ code: 'custom', message: `key "${id}" is not valid base64` });
       return z.NEVER;
     }
-    const key = Buffer.from(value, 'base64');
+    const key = Buffer.from(base64, 'base64');
     if (key.byteLength !== 32) {
       ctx.addIssue({
         code: 'custom',
-        message: `APP_BIDX_KEY must decode to 32 bytes (HMAC-SHA256), got ${key.byteLength}`,
+        message: `key "${id}" must decode to 32 bytes (AES-256), got ${key.byteLength}`,
       });
       return z.NEVER;
     }
-    return new Uint8Array(key);
-  });
+    if (seenIds.has(id)) {
+      ctx.addIssue({ code: 'custom', message: `duplicate key id "${id}"` });
+      return z.NEVER;
+    }
+    seenIds.add(id);
+    keys.push({ id, key: new Uint8Array(key) });
+  }
+  return keys;
+});
+
+const BIDX_KEY_SCHEMA = z.string().transform((value, ctx): Uint8Array => {
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+    ctx.addIssue({ code: 'custom', message: 'APP_BIDX_KEY is not valid base64' });
+    return z.NEVER;
+  }
+  const key = Buffer.from(value, 'base64');
+  if (key.byteLength !== 32) {
+    ctx.addIssue({
+      code: 'custom',
+      message: `APP_BIDX_KEY must decode to 32 bytes (HMAC-SHA256), got ${key.byteLength}`,
+    });
+    return z.NEVER;
+  }
+  return new Uint8Array(key);
+});
 
 const envSchema = z.object({
   PORT: PORT_SCHEMA,

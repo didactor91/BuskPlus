@@ -153,11 +153,13 @@ export class BpDataTable extends BaseElement {
       this.#query = input.value;
       this.#page = 1;
       this.requestRender();
-      this.dispatchEvent(new CustomEvent<BpDataTableFilterDetail>('filter', {
-        detail: { query: input.value },
-        bubbles: true,
-        composed: true,
-      }));
+      this.dispatchEvent(
+        new CustomEvent<BpDataTableFilterDetail>('filter', {
+          detail: { query: input.value },
+          bubbles: true,
+          composed: true,
+        }),
+      );
     });
 
     const region = document.createElement('div');
@@ -247,7 +249,8 @@ export class BpDataTable extends BaseElement {
     const needle = this.#query.trim().toLowerCase();
     if (needle === '') return this.#rows;
     return this.#rows.filter((row) =>
-      this.#columns.some((column) => this.#cellText(row, column).toLowerCase().includes(needle)));
+      this.#columns.some((column) => this.#cellText(row, column).toLowerCase().includes(needle)),
+    );
   }
 
   #cellText(row: BpDataTableRow, column: BpDataTableColumn): string {
@@ -305,11 +308,13 @@ export class BpDataTable extends BaseElement {
     }
     this.#page = 1;
     this.requestRender();
-    this.dispatchEvent(new CustomEvent<BpDataTableSortDetail>('sort', {
-      detail: { key, dir: this.#sortDir },
-      bubbles: true,
-      composed: true,
-    }));
+    this.dispatchEvent(
+      new CustomEvent<BpDataTableSortDetail>('sort', {
+        detail: { key, dir: this.#sortDir },
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   override render(): void {
@@ -381,11 +386,13 @@ export class BpDataTable extends BaseElement {
       `Editar fila ${this.#cellText(row, this.#columns[0] ?? { key: 'id', label: 'id' })}`,
     );
     this.listen(edit, 'click', () => {
-      this.dispatchEvent(new CustomEvent<BpDataTableEditDetail>('edit', {
-        detail: { row },
-        bubbles: true,
-        composed: true,
-      }));
+      this.dispatchEvent(
+        new CustomEvent<BpDataTableEditDetail>('edit', {
+          detail: { row },
+          bubbles: true,
+          composed: true,
+        }),
+      );
     });
     actions.append(edit);
     tr.append(actions);

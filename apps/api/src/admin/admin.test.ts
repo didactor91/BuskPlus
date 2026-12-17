@@ -19,7 +19,13 @@ import {
   type AuthHarness,
   type InjectResult,
 } from '../auth/testing';
-import { linkUserClient, makeStop, makeTripPayload, seedTruck, setUserDefaultClient } from '../trips/test-helpers';
+import {
+  linkUserClient,
+  makeStop,
+  makeTripPayload,
+  seedTruck,
+  setUserDefaultClient,
+} from '../trips/test-helpers';
 
 let h: AuthHarness;
 let app: FastifyInstance;
@@ -32,9 +38,24 @@ beforeAll(async () => {
   h = await startAuthHarness();
   app = makeAuthApp(h);
 
-  await seedUser(h.sql, h.config, { email: 'admin@example.com', password: 'pw-admin', role: 'admin', name: 'Admin' });
-  await seedUser(h.sql, h.config, { email: 'driver@example.com', password: 'pw-driver', role: 'driver', name: 'Driver' });
-  await seedUser(h.sql, h.config, { email: 'employee@example.com', password: 'pw-emp', role: 'employee', name: 'Employee' });
+  await seedUser(h.sql, h.config, {
+    email: 'admin@example.com',
+    password: 'pw-admin',
+    role: 'admin',
+    name: 'Admin',
+  });
+  await seedUser(h.sql, h.config, {
+    email: 'driver@example.com',
+    password: 'pw-driver',
+    role: 'driver',
+    name: 'Driver',
+  });
+  await seedUser(h.sql, h.config, {
+    email: 'employee@example.com',
+    password: 'pw-emp',
+    role: 'employee',
+    name: 'Employee',
+  });
 
   adminCookie = await loginCookie(app, 'admin@example.com', 'pw-admin');
   driverCookie = await loginCookie(app, 'driver@example.com', 'pw-driver');
@@ -108,7 +129,10 @@ describe('admin route role checks', () => {
     const cases: readonly (readonly [string, object])[] = [
       ['/api/v1/clients', { name: 'X' }],
       ['/api/v1/trucks', { plate: '9999-XXX' }],
-      ['/api/v1/users', { role: 'driver', name: 'X', email: 'x@example.com', password: 'password-1' }],
+      [
+        '/api/v1/users',
+        { role: 'driver', name: 'X', email: 'x@example.com', password: 'password-1' },
+      ],
       ['/api/v1/stores', { clientId: crypto.randomUUID(), shopCode: '1', name: 'X' }],
       ['/api/v1/facilities', { clientId: crypto.randomUUID(), name: 'X', entry: 0, docks: {} }],
     ];
@@ -149,7 +173,9 @@ describe('POST/PATCH/DELETE /clients (admin)', () => {
     expect(duplicate.statusCode).toBe(409);
     expect(duplicate.json()).toMatchObject({ code: 'CLIENT_EXISTS' });
 
-    const renamed = await patch(`/api/v1/clients/${clientId}`, adminCookie, { name: 'Client Alpha 2' });
+    const renamed = await patch(`/api/v1/clients/${clientId}`, adminCookie, {
+      name: 'Client Alpha 2',
+    });
     expect(renamed.statusCode).toBe(200);
     expect(renamed.json()).toMatchObject({ name: 'Client Alpha 2' });
 
@@ -159,7 +185,11 @@ describe('POST/PATCH/DELETE /clients (admin)', () => {
     expect(gone.statusCode).toBe(404);
 
     const audits = await auditsOf('client', clientId);
-    expect(audits.map((row) => row.action)).toEqual(['client.created', 'client.updated', 'client.deleted']);
+    expect(audits.map((row) => row.action)).toEqual([
+      'client.created',
+      'client.updated',
+      'client.deleted',
+    ]);
     expect(audits[0]?.actor_id).not.toBeNull();
   });
 
@@ -171,7 +201,11 @@ describe('POST/PATCH/DELETE /clients (admin)', () => {
 
   it('rejects deleting a client still referenced by a store with 409', async () => {
     const clientId = await createClient('Client Referenced');
-    const store = await post('/api/v1/stores', adminCookie, { clientId, shopCode: '01', name: 'Anchor Store' });
+    const store = await post('/api/v1/stores', adminCookie, {
+      clientId,
+      shopCode: '01',
+      name: 'Anchor Store',
+    });
     expect(store.statusCode).toBe(201);
 
     const deleted = await del(`/api/v1/clients/${clientId}`, adminCookie);
@@ -184,23 +218,38 @@ describe('POST/PATCH/DELETE /clients (admin)', () => {
 
 describe('POST/PATCH/DELETE /trucks (admin)', () => {
   it('creates, rejects duplicate plates, patches and deletes; audits each write', async () => {
-    const created = await post('/api/v1/trucks', adminCookie, { plate: '0001-TST', alias: 'Truck One' });
+    const created = await post('/api/v1/trucks', adminCookie, {
+      plate: '0001-TST',
+      alias: 'Truck One',
+    });
     expect(created.statusCode).toBe(201);
-    const truck = created.json() as { id: string; plate: string; alias: string | null; active: boolean };
+    const truck = created.json() as {
+      id: string;
+      plate: string;
+      alias: string | null;
+      active: boolean;
+    };
     expect(truck).toMatchObject({ plate: '0001-TST', alias: 'Truck One', active: true });
 
     const duplicate = await post('/api/v1/trucks', adminCookie, { plate: '0001-TST' });
     expect(duplicate.statusCode).toBe(409);
     expect(duplicate.json()).toMatchObject({ code: 'TRUCK_EXISTS' });
 
-    const patched = await patch(`/api/v1/trucks/${truck.id}`, adminCookie, { alias: 'Renamed', active: false });
+    const patched = await patch(`/api/v1/trucks/${truck.id}`, adminCookie, {
+      alias: 'Renamed',
+      active: false,
+    });
     expect(patched.statusCode).toBe(200);
     expect(patched.json()).toMatchObject({ alias: 'Renamed', active: false });
 
     expect((await del(`/api/v1/trucks/${truck.id}`, adminCookie)).statusCode).toBe(204);
 
     const audits = await auditsOf('truck', truck.id);
-    expect(audits.map((row) => row.action)).toEqual(['truck.created', 'truck.updated', 'truck.deleted']);
+    expect(audits.map((row) => row.action)).toEqual([
+      'truck.created',
+      'truck.updated',
+      'truck.deleted',
+    ]);
   });
 });
 
@@ -238,18 +287,29 @@ describe('POST/PATCH/DELETE /stores (admin)', () => {
     });
     const storeId = store['id'] as string;
 
-    const duplicate = await post('/api/v1/stores', adminCookie, { clientId, shopCode: '44', name: 'Another' });
+    const duplicate = await post('/api/v1/stores', adminCookie, {
+      clientId,
+      shopCode: '44',
+      name: 'Another',
+    });
     expect(duplicate.statusCode).toBe(409);
     expect(duplicate.json()).toMatchObject({ code: 'STORE_EXISTS' });
 
-    const patched = await patch(`/api/v1/stores/${storeId}`, adminCookie, { name: 'Store Renamed', hasWifi: false });
+    const patched = await patch(`/api/v1/stores/${storeId}`, adminCookie, {
+      name: 'Store Renamed',
+      hasWifi: false,
+    });
     expect(patched.statusCode).toBe(200);
     expect(patched.json()).toMatchObject({ name: 'Store Renamed', hasWifi: false, shopCode: '44' });
 
     expect((await del(`/api/v1/stores/${storeId}`, adminCookie)).statusCode).toBe(204);
 
     const audits = await auditsOf('store', storeId);
-    expect(audits.map((row) => row.action)).toEqual(['store.created', 'store.updated', 'store.deleted']);
+    expect(audits.map((row) => row.action)).toEqual([
+      'store.created',
+      'store.updated',
+      'store.deleted',
+    ]);
   });
 
   it('requires an existing client and valid coordinates', async () => {
@@ -295,7 +355,11 @@ describe('POST/PATCH/DELETE /facilities (admin, with docks)', () => {
     expect(facility['docks']).toEqual(ALL_DOCKS);
     const facilityId = facility['id'] as string;
 
-    const duplicate = await post('/api/v1/facilities', adminCookie, facilityPayload({ clientId, id: facilityId }));
+    const duplicate = await post(
+      '/api/v1/facilities',
+      adminCookie,
+      facilityPayload({ clientId, id: facilityId }),
+    );
     expect(duplicate.statusCode).toBe(409);
     expect(duplicate.json()).toMatchObject({ code: 'FACILITY_EXISTS' });
 
@@ -311,7 +375,11 @@ describe('POST/PATCH/DELETE /facilities (admin, with docks)', () => {
     expect((await del(`/api/v1/facilities/${facilityId}`, adminCookie)).statusCode).toBe(204);
 
     const audits = await auditsOf('facility', facilityId);
-    expect(audits.map((row) => row.action)).toEqual(['facility.created', 'facility.updated', 'facility.deleted']);
+    expect(audits.map((row) => row.action)).toEqual([
+      'facility.created',
+      'facility.updated',
+      'facility.deleted',
+    ]);
   });
 
   it('rejects an incomplete dock set and an unknown client', async () => {
@@ -365,7 +433,10 @@ describe('GET /api/v1/admin/* (list endpoints, T-210)', () => {
   });
 
   it('lists trucks with the truck DTO shape', async () => {
-    const created = await post('/api/v1/trucks', adminCookie, { plate: '2100-LST', alias: 'List Truck' });
+    const created = await post('/api/v1/trucks', adminCookie, {
+      plate: '2100-LST',
+      alias: 'List Truck',
+    });
     expect(created.statusCode).toBe(201);
 
     const body = await listBody('/api/v1/admin/trucks?q=2100-LST');
@@ -392,7 +463,12 @@ describe('GET /api/v1/admin/* (list endpoints, T-210)', () => {
     expect(facility.statusCode).toBe(201);
 
     const stores = await listBody('/api/v1/admin/stores?q=Admin%20List%20Store');
-    expect(stores.items[0]).toMatchObject({ clientId, shopCode: '77', name: 'Admin List Store', city: 'Girona' });
+    expect(stores.items[0]).toMatchObject({
+      clientId,
+      shopCode: '77',
+      name: 'Admin List Store',
+      city: 'Girona',
+    });
 
     const facilities = await listBody('/api/v1/admin/facilities?q=Admin%20List%20Facility');
     expect(facilities.items[0]).toMatchObject({ clientId, name: 'Admin List Facility', entry: 1 });
@@ -448,9 +524,10 @@ describe('admin malformed and unknown ids (never a 500)', () => {
       ['/api/v1/users/not-a-uuid', 'delete'],
     ];
     for (const [url, method] of cases) {
-      const response = method === 'patch'
-        ? await patch(url, adminCookie, { name: 'X' })
-        : await del(url, adminCookie);
+      const response =
+        method === 'patch'
+          ? await patch(url, adminCookie, { name: 'X' })
+          : await del(url, adminCookie);
       expect(response.statusCode, `${method} ${url}`).toBe(404);
       expect(response.json()).toMatchObject({ code: 'NOT_FOUND' });
     }
@@ -486,7 +563,10 @@ describe('PATCH merge semantics (absent and null fields)', () => {
   });
 
   it('clears the truck alias with null and restores it with a value', async () => {
-    const created = await post('/api/v1/trucks', adminCookie, { plate: '4000-MRG', alias: 'Merge Truck' });
+    const created = await post('/api/v1/trucks', adminCookie, {
+      plate: '4000-MRG',
+      alias: 'Merge Truck',
+    });
     expect(created.statusCode).toBe(201);
     const truck = created.json() as { id: string; plate: string };
 
@@ -494,7 +574,10 @@ describe('PATCH merge semantics (absent and null fields)', () => {
     expect(cleared.statusCode).toBe(200);
     expect(cleared.json()).toMatchObject({ alias: null, plate: '4000-MRG' });
 
-    const reactivated = await patch(`/api/v1/trucks/${truck.id}`, adminCookie, { alias: 'Back', active: true });
+    const reactivated = await patch(`/api/v1/trucks/${truck.id}`, adminCookie, {
+      alias: 'Back',
+      active: true,
+    });
     expect(reactivated.json()).toMatchObject({ alias: 'Back', active: true });
   });
 
@@ -547,7 +630,9 @@ describe('PATCH merge semantics (absent and null fields)', () => {
     expect(created.statusCode).toBe(201);
     const facility = created.json() as { id: string };
 
-    const renamed = await patch(`/api/v1/facilities/${facility.id}`, adminCookie, { name: 'Facility Renamed' });
+    const renamed = await patch(`/api/v1/facilities/${facility.id}`, adminCookie, {
+      name: 'Facility Renamed',
+    });
     expect(renamed.statusCode).toBe(200);
     expect(renamed.json()).toMatchObject({ name: 'Facility Renamed', entry: 1 });
 
@@ -611,7 +696,9 @@ describe('user field validation and merges (admin)', () => {
     expect(conflict.json()).toMatchObject({ code: 'EMAIL_TAKEN' });
 
     // the conflicting patch leaves both users untouched
-    const kept = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM users WHERE email_enc IS NOT NULL AND id = ${b.id}`;
+    const kept = await h.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM users WHERE email_enc IS NOT NULL AND id = ${b.id}`;
     expect(first(kept).n).toBe(1);
     void a;
   });
@@ -620,7 +707,11 @@ describe('user field validation and merges (admin)', () => {
 describe('cross-entity conflicts', () => {
   it('rejects deleting a store still referenced by a trip stop with 409 STORE_IN_USE', async () => {
     const clientId = await createClient('Trip Store Client');
-    const store = await post('/api/v1/stores', adminCookie, { clientId, shopCode: '99', name: 'Referenced Store' });
+    const store = await post('/api/v1/stores', adminCookie, {
+      clientId,
+      shopCode: '99',
+      name: 'Referenced Store',
+    });
     expect(store.statusCode).toBe(201);
     const storeId = (store.json() as { id: string }).id;
 
@@ -631,10 +722,14 @@ describe('cross-entity conflicts', () => {
     await linkUserClient(h.sql, driverId, clientId);
     await setUserDefaultClient(h.sql, driverId, clientId);
 
-    const opened = await post('/api/v1/trips', driverCookie, makeTripPayload(truckId, {
-      clientId,
-      stops: [makeStop(storeId, { docks: { A: 2 } })],
-    }));
+    const opened = await post(
+      '/api/v1/trips',
+      driverCookie,
+      makeTripPayload(truckId, {
+        clientId,
+        stops: [makeStop(storeId, { docks: { A: 2 } })],
+      }),
+    );
     expect(opened.statusCode).toBe(201);
 
     const deleted = await del(`/api/v1/stores/${storeId}`, adminCookie);

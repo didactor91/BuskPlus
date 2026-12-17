@@ -1,5 +1,7 @@
 /* ===== bp-app shell (T-020) ===== */
-bp-app { display: block; }
+bp-app {
+  display: block;
+}
 
 .bp-skip {
   position: absolute;
@@ -11,7 +13,7 @@ bp-app { display: block; }
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-m);
-  box-shadow: 0 2px 6px rgb(0 0 0 / .2);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.2);
   color: var(--accent-text);
   font-weight: 600;
   text-decoration: none;
@@ -21,8 +23,15 @@ bp-app { display: block; }
   top: 8px;
 }
 
-.bp-header { padding: 12px 16px 8px; }
-.bp-title { margin-bottom: 12px; font-size: 1.15rem; font-weight: 650; letter-spacing: -.01em; }
+.bp-header {
+  padding: 12px 16px 8px;
+}
+.bp-title {
+  margin-bottom: 12px;
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
 
 .bp-main {
   max-width: 720px;
@@ -31,4 +40,8 @@ bp-app { display: block; }
   outline: none;
 }
 
-.bp-view { display: grid; gap: 10px; padding: 12px 0; }
+.bp-view {
+  display: grid;
+  gap: 10px;
+  padding: 12px 0;
+}

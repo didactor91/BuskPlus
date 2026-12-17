@@ -14,7 +14,9 @@ const routes: readonly RouteDefinition[] = [
   { path: '/plan', title: 'Plan', load: async () => view('Plan') },
 ];
 
-function makeRouter(extra: Partial<{ fallbackPath: string; routes: readonly RouteDefinition[] }> = {}) {
+function makeRouter(
+  extra: Partial<{ fallbackPath: string; routes: readonly RouteDefinition[] }> = {},
+) {
   const outlet = document.createElement('div');
   document.body.append(outlet);
   const router = createRouter({

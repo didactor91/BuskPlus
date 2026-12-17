@@ -35,7 +35,6 @@ export class BpRouteHome extends BaseElement {
     return TAG;
   }
 
-
   override connectedCallback(): void {
     if (!this.querySelector(':scope > style')) {
       const style = document.createElement('style');

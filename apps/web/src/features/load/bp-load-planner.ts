@@ -89,7 +89,6 @@ export class BpLoadPlanner extends BaseElement {
     return TAG;
   }
 
-
   /** Validation boundary for the `trip` property input (same as the editor). */
   set trip(value: unknown) {
     const next = parseRouteTrip(value);
@@ -118,7 +117,11 @@ export class BpLoadPlanner extends BaseElement {
     return { capacity: this.#capacity, withEmpties: this.#withEmpties, ice: this.#ice };
   }
 
-  protected override onAttribute(name: string, _oldValue: string | null, newValue: string | null): void {
+  protected override onAttribute(
+    name: string,
+    _oldValue: string | null,
+    newValue: string | null,
+  ): void {
     if (name === 'capacity') {
       const parsed = Number(newValue);
       if (parsed === 30 || parsed === 34) this.#capacity = parsed;
@@ -288,7 +291,13 @@ export class BpLoadPlanner extends BaseElement {
     const note = this.querySelector<HTMLElement>('.result .note');
     const tableWrap = this.querySelector<HTMLElement>('.result .tablewrap');
     const empties = this.querySelector<HTMLDetailsElement>('details[data-detail="empties"]');
-    if (truck === null || steps === null || note === null || tableWrap === null || empties === null) {
+    if (
+      truck === null ||
+      steps === null ||
+      note === null ||
+      tableWrap === null ||
+      empties === null
+    ) {
       return;
     }
 

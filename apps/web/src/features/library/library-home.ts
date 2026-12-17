@@ -45,12 +45,13 @@ const defaultName = (prefix: string): string => {
 
 /** v11 single-item file name: `buskplu-ruta-<slug>.json` / `buskplu-plan-<slug>.json`. */
 const itemFileName = (item: SavedItem): string => {
-  const slug = item.name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'guardada';
+  const slug =
+    item.name
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'guardada';
   return `buskplu-${item.kind === 'route' ? 'ruta' : 'plan'}-${slug}.json`;
 };
 
@@ -63,7 +64,6 @@ export class BpLibraryHome extends BaseElement {
   static get is(): string {
     return TAG;
   }
-
 
   override connectedCallback(): void {
     if (!this.querySelector(':scope > style')) {
@@ -81,7 +81,11 @@ export class BpLibraryHome extends BaseElement {
   }
 
   async #hydrate(): Promise<void> {
-    await Promise.all([this.#libraryStore.hydrate(), this.#routeStore.hydrate(), this.#planStore.hydrate()]);
+    await Promise.all([
+      this.#libraryStore.hydrate(),
+      this.#routeStore.hydrate(),
+      this.#planStore.hydrate(),
+    ]);
     this.#sync();
   }
 

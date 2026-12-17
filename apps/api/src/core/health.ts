@@ -26,13 +26,16 @@ export function registerHealthRoutes(app: FastifyInstance, options: HealthRoutes
       .filter(([, result]) => result.status === 'unavailable')
       .map(([name]) => name);
 
-    return reply.status(503).type('application/problem+json').send({
-      type: 'about:blank',
-      title: statusTitle(503),
-      status: 503,
-      code: 'NOT_READY',
-      detail: `Readiness checks failing: ${failing.join(', ')}`,
-      checks: report.checks,
-    });
+    return reply
+      .status(503)
+      .type('application/problem+json')
+      .send({
+        type: 'about:blank',
+        title: statusTitle(503),
+        status: 503,
+        code: 'NOT_READY',
+        detail: `Readiness checks failing: ${failing.join(', ')}`,
+        checks: report.checks,
+      });
   });
 }

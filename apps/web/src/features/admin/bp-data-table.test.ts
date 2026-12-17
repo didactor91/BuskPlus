@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import './bp-data-table.js';
 import type { BpDataTable, BpDataTableColumn, BpDataTableRow } from './bp-data-table.js';
 
-const settled = (): Promise<void> => new Promise((resolve) => {
-  setTimeout(resolve, 0);
-});
+const settled = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 
 const COLUMNS: readonly BpDataTableColumn[] = [
   { key: 'name', label: 'Nombre' },

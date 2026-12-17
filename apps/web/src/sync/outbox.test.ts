@@ -35,7 +35,11 @@ describe('createOutbox · enqueue', () => {
   it('stores the mutation with a UUIDv7 idempotency key reused across retries', async () => {
     const outbox = createOutbox();
 
-    const record = await outbox.enqueue({ type: 'trip.create', tripId: TRIP_ID, payload: createPayload() });
+    const record = await outbox.enqueue({
+      type: 'trip.create',
+      tripId: TRIP_ID,
+      payload: createPayload(),
+    });
 
     expect(record.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(record.tripId).toBe(TRIP_ID);
@@ -48,7 +52,11 @@ describe('createOutbox · enqueue', () => {
 
   it('persists into the IndexedDB outbox store across instances', async () => {
     const first = createOutbox();
-    const record = await first.enqueue({ type: 'trip.update', tripId: TRIP_ID, payload: updatePayload() });
+    const record = await first.enqueue({
+      type: 'trip.update',
+      tripId: TRIP_ID,
+      payload: updatePayload(),
+    });
 
     const second = createOutbox();
     expect(await second.records()).toEqual([record]);
@@ -57,7 +65,11 @@ describe('createOutbox · enqueue', () => {
 
   it('accepts every sync mutation type of T-105', async () => {
     const outbox = createOutbox();
-    const create = await outbox.enqueue({ type: 'trip.create', tripId: TRIP_ID, payload: createPayload() });
+    const create = await outbox.enqueue({
+      type: 'trip.create',
+      tripId: TRIP_ID,
+      payload: createPayload(),
+    });
     await outbox.enqueue({ type: 'trip.update', tripId: TRIP_ID, payload: updatePayload() });
     await outbox.enqueue({ type: 'trip.close', tripId: TRIP_ID, payload: closePayload() });
 
@@ -82,8 +94,16 @@ describe('createOutbox · selection and cleanup', () => {
   it('due() returns only records whose next attempt time has arrived, in FIFO order', async () => {
     let tick = 0;
     const outbox = createOutbox({ now: () => tick++ });
-    const first = await outbox.enqueue({ type: 'trip.create', tripId: TRIP_ID, payload: createPayload() });
-    const second = await outbox.enqueue({ type: 'trip.update', tripId: TRIP_ID, payload: updatePayload() });
+    const first = await outbox.enqueue({
+      type: 'trip.create',
+      tripId: TRIP_ID,
+      payload: createPayload(),
+    });
+    const second = await outbox.enqueue({
+      type: 'trip.update',
+      tripId: TRIP_ID,
+      payload: updatePayload(),
+    });
     await outbox.reschedule([
       { id: second.id, attempts: 2, nextAttemptAt: 10 },
       { id: first.id, attempts: 1, nextAttemptAt: 10 },
@@ -98,7 +118,11 @@ describe('createOutbox · selection and cleanup', () => {
 
   it('remove() persists so a fresh instance no longer sees the record', async () => {
     const outbox = createOutbox();
-    const record = await outbox.enqueue({ type: 'trip.close', tripId: TRIP_ID, payload: closePayload() });
+    const record = await outbox.enqueue({
+      type: 'trip.close',
+      tripId: TRIP_ID,
+      payload: closePayload(),
+    });
 
     await outbox.remove(record.id);
 

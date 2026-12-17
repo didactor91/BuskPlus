@@ -8,7 +8,9 @@ import type { CreateTripCommand, UpdateTripPatch } from './repository';
 import type { TripDto } from './contracts';
 
 /** Sorted `dock → carts` pairs so JSON comparison is order-independent. */
-function normalizedDocks(docks: Readonly<Record<string, number>>): readonly (readonly [string, number])[] {
+function normalizedDocks(
+  docks: Readonly<Record<string, number>>,
+): readonly (readonly [string, number])[] {
   return Object.entries(docks).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 

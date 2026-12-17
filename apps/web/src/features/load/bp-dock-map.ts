@@ -31,8 +31,7 @@ const MARGIN = 30;
 const LINE_Y = 48;
 
 /** Creates an SVG element of the SVG namespace. */
-const svgEl = (name: string): SVGElement =>
-  document.createElementNS(SVG_NS, name) as SVGElement;
+const svgEl = (name: string): SVGElement => document.createElementNS(SVG_NS, name) as SVGElement;
 
 /** Creates an SVG text node anchored at (x, y) with a class. */
 const svgText = (x: number, y: number, text: string, className: string): SVGTextElement => {
@@ -74,7 +73,6 @@ export class BpDockMap extends BaseElement {
   get order(): DockCode[] {
     return this.#order;
   }
-
 
   override render(): void {
     if (!this.querySelector(':scope > style')) {

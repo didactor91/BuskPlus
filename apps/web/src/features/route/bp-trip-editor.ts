@@ -111,7 +111,6 @@ export class BpTripEditor extends BaseElement {
     return TAG;
   }
 
-
   #clearExceptStyle(): void {
     for (const node of [...this.childNodes]) {
       if (node instanceof HTMLStyleElement) continue;
@@ -376,9 +375,7 @@ export class BpTripEditor extends BaseElement {
 
   #ignoredText(ignored: readonly IgnoredToken[]): string {
     if (ignored.length === 0) return '';
-    const parts = ignored.map(
-      (entry) => `${entry.token} (${IGNORED_REASON_TEXT[entry.reason]})`,
-    );
+    const parts = ignored.map((entry) => `${entry.token} (${IGNORED_REASON_TEXT[entry.reason]})`);
     return `Ignorado: ${parts.join(', ')}`;
   }
 
@@ -420,9 +417,10 @@ export class BpTripEditor extends BaseElement {
   #onStopClick(event: MouseEvent): void {
     const trip = this.#trip;
     if (trip === null) return;
-    const target = event.target instanceof Element
-      ? event.target.closest<HTMLElement>('button[data-stop]')
-      : null;
+    const target =
+      event.target instanceof Element
+        ? event.target.closest<HTMLElement>('button[data-stop]')
+        : null;
     if (target === null) return;
     const row = target.closest<HTMLElement>('li.stop');
     const index = row?.dataset.index !== undefined ? Number.parseInt(row.dataset.index, 10) : -1;

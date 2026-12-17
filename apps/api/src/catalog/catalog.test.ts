@@ -98,7 +98,9 @@ afterAll(async () => {
 // --- seed helpers (test-local, parameterized SQL) ---------------------------
 
 async function seedClient(sql: Sql, name: string): Promise<string> {
-  const rows = await sql<{ id: string }[]>`INSERT INTO clients (name) VALUES (${name}) RETURNING id`;
+  const rows = await sql<
+    { id: string }[]
+  >`INSERT INTO clients (name) VALUES (${name}) RETURNING id`;
   return first(rows).id;
 }
 
@@ -111,7 +113,9 @@ interface StoreSeed {
 }
 
 async function seedStore(sql: Sql, clientId: string, seed: StoreSeed): Promise<string> {
-  const rows = await sql<{ id: string }[]>`INSERT INTO stores (client_id, shop_code, name, city, has_wifi, active)
+  const rows = await sql<
+    { id: string }[]
+  >`INSERT INTO stores (client_id, shop_code, name, city, has_wifi, active)
     VALUES (${clientId}, ${seed.shopCode}, ${seed.name}, ${seed.city ?? null}, ${seed.hasWifi ?? false}, ${seed.active ?? true})
     RETURNING id`;
   return first(rows).id;
@@ -128,7 +132,12 @@ const DOCKS: readonly { code: string; name: string; kind: string; pos: number }[
   { code: 'G', name: 'Oficina (Deca de envío)', kind: 'office', pos: 85 },
 ];
 
-async function seedFacility(sql: Sql, clientId: string, name: string, entryPos: number): Promise<string> {
+async function seedFacility(
+  sql: Sql,
+  clientId: string,
+  name: string,
+  entryPos: number,
+): Promise<string> {
   const rows = await sql<{ id: string }[]>`INSERT INTO facilities (client_id, name, entry_pos)
     VALUES (${clientId}, ${name}, ${entryPos}) RETURNING id`;
   const id = first(rows).id;
@@ -196,7 +205,20 @@ describe('GET /api/v1/stores (TDD §8)', () => {
     expect(stores.find((store) => store.id === storeB1)).toBeUndefined();
 
     expect(Object.keys(stores[0] ?? {}).sort()).toEqual(
-      ['active', 'address', 'city', 'clientId', 'hasWifi', 'id', 'lat', 'lng', 'name', 'opening', 'phone', 'shopCode'].sort(),
+      [
+        'active',
+        'address',
+        'city',
+        'clientId',
+        'hasWifi',
+        'id',
+        'lat',
+        'lng',
+        'name',
+        'opening',
+        'phone',
+        'shopCode',
+      ].sort(),
     );
     expect(stores.find((store) => store.id === storeA1)).toMatchObject({
       id: storeA1,
@@ -220,12 +242,22 @@ describe('GET /api/v1/stores (TDD §8)', () => {
     expect(response.statusCode).toBe(200);
     const stores = expectJsonArray(response);
     expect(stores).toHaveLength(3);
-    expect(stores.map((store) => store.clientId)).toEqual(expect.arrayContaining([clientA, clientB]));
+    expect(stores.map((store) => store.clientId)).toEqual(
+      expect.arrayContaining([clientA, clientB]),
+    );
   });
 
   it('sends a stable ETag that changes when the data changes', async () => {
-    const first1 = await app.inject({ method: 'GET', url: '/api/v1/stores', headers: { cookie: driverACookie } });
-    const first2 = await app.inject({ method: 'GET', url: '/api/v1/stores', headers: { cookie: driverACookie } });
+    const first1 = await app.inject({
+      method: 'GET',
+      url: '/api/v1/stores',
+      headers: { cookie: driverACookie },
+    });
+    const first2 = await app.inject({
+      method: 'GET',
+      url: '/api/v1/stores',
+      headers: { cookie: driverACookie },
+    });
 
     const etag1 = first1.headers.etag;
     expect(typeof etag1).toBe('string');
@@ -234,7 +266,11 @@ describe('GET /api/v1/stores (TDD §8)', () => {
     expect(etag1).toBe(first2.headers.etag);
 
     await h.sql`UPDATE stores SET name = ${'PlusFresc Store A1 renamed'} WHERE id = ${storeA1}`;
-    const changed = await app.inject({ method: 'GET', url: '/api/v1/stores', headers: { cookie: driverACookie } });
+    const changed = await app.inject({
+      method: 'GET',
+      url: '/api/v1/stores',
+      headers: { cookie: driverACookie },
+    });
     expect(changed.headers.etag).toBeDefined();
     expect(changed.headers.etag).not.toBe(etag1);
 
@@ -243,7 +279,11 @@ describe('GET /api/v1/stores (TDD §8)', () => {
   });
 
   it('answers 304 with an empty body when If-None-Match matches the ETag', async () => {
-    const first = await app.inject({ method: 'GET', url: '/api/v1/stores', headers: { cookie: driverACookie } });
+    const first = await app.inject({
+      method: 'GET',
+      url: '/api/v1/stores',
+      headers: { cookie: driverACookie },
+    });
     const etag = String(first.headers.etag);
 
     const revalidated = await app.inject({
@@ -350,7 +390,7 @@ describe('GET /api/v1/facilities/:id (TDD §8)', () => {
     expect(response.json()).toMatchObject({ status: 404, code: 'NOT_FOUND' });
   });
 
-  it('denies another client\'s facility with 404, never disclosing existence (no IDOR)', async () => {
+  it("denies another client's facility with 404, never disclosing existence (no IDOR)", async () => {
     const denied = await app.inject({
       method: 'GET',
       url: `/api/v1/facilities/${facilityA}`,

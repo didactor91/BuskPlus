@@ -60,7 +60,8 @@ describe('bp-route-home', () => {
     await settled();
     const raw = localStorage.getItem(ROUTE_STORAGE_KEY);
     expect(raw).not.toBeNull();
-    const parsed = raw !== null ? (JSON.parse(raw) as { trips: { stops: { storeId: string }[] }[] }) : null;
+    const parsed =
+      raw !== null ? (JSON.parse(raw) as { trips: { stops: { storeId: string }[] }[] }) : null;
     expect(parsed?.trips[0]?.stops[0]?.storeId).toBe('28');
   });
 

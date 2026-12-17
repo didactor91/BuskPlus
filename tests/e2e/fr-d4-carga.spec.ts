@@ -12,22 +12,28 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openRoute } from './helpers.js';
 
-const seedRouteTrip = (page: Page, stops: readonly { storeId: string; types: string[]; carts: number }[]): void => {
-  void page.addInitScript((fixture: string) => {
-    window.localStorage.setItem('buskplu-route', fixture);
-  }, JSON.stringify({
-    trips: [
-      {
-        id: 'seed-ruta',
-        label: 'Viaje 1',
-        kind: 'ruta',
-        kmStart: null,
-        kmEnd: null,
-        stops: stops.map((stop) => ({ ...stop, done: false })),
-      },
-    ],
-    activeId: 'seed-ruta',
-  }));
+const seedRouteTrip = (
+  page: Page,
+  stops: readonly { storeId: string; types: string[]; carts: number }[],
+): void => {
+  void page.addInitScript(
+    (fixture: string) => {
+      window.localStorage.setItem('buskplu-route', fixture);
+    },
+    JSON.stringify({
+      trips: [
+        {
+          id: 'seed-ruta',
+          label: 'Viaje 1',
+          kind: 'ruta',
+          kmStart: null,
+          kmEnd: null,
+          stops: stops.map((stop) => ({ ...stop, done: false })),
+        },
+      ],
+      activeId: 'seed-ruta',
+    }),
+  );
 };
 
 test.describe('FR-D4 · Carga', () => {

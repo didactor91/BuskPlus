@@ -51,7 +51,11 @@ export interface OutboxCloseRecord extends OutboxRecordCommon {
 export type OutboxRecord = OutboxCreateRecord | OutboxUpdateRecord | OutboxCloseRecord;
 
 export type OutboxEnqueueInput =
-  | { readonly type: 'trip.create'; readonly tripId: string; readonly payload: CreateTripSyncPayload }
+  | {
+      readonly type: 'trip.create';
+      readonly tripId: string;
+      readonly payload: CreateTripSyncPayload;
+    }
   | { readonly type: 'trip.update'; readonly tripId: string; readonly payload: UpdateTripInput }
   | { readonly type: 'trip.close'; readonly tripId: string; readonly payload: CloseTripInput };
 
@@ -98,7 +102,9 @@ export function createOutboxPersistence(): OutboxPersistence {
   const adapter = indexedDbAdapter<{ readonly records: readonly OutboxRecord[] }>({
     store: 'outbox',
     key: OUTBOX_SNAPSHOT_KEY,
-    validate: (raw) => ({ records: parseOutboxRecords(isRecordObject(raw) ? raw['records'] : raw) }),
+    validate: (raw) => ({
+      records: parseOutboxRecords(isRecordObject(raw) ? raw['records'] : raw),
+    }),
   });
   return {
     load: async () => (await adapter.load())?.records ?? [],
@@ -191,7 +197,8 @@ export function createOutbox(deps: OutboxDeps = {}): Outbox {
 
     count: async () => (await persistence.load()).length,
 
-    due: async (nowMs = now()) => (await persistence.load()).filter((r) => r.nextAttemptAt <= nowMs),
+    due: async (nowMs = now()) =>
+      (await persistence.load()).filter((r) => r.nextAttemptAt <= nowMs),
 
     remove: (id) => serialized(() => withRecords((records) => records.filter((r) => r.id !== id))),
 

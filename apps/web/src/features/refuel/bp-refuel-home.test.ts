@@ -86,7 +86,14 @@ describe('bp-refuel-home · repostajes', () => {
 
   it('submits a valid refuel with a client UUIDv7 id', async () => {
     const { home, createRefuel } = makeHome();
-    createRefuel.mockResolvedValue({ id: 'r-1', driverId: 'd-1', truckId: 't-1', refuelDate: '2026-12-16', km: 120000, liters: 40 });
+    createRefuel.mockResolvedValue({
+      id: 'r-1',
+      driverId: 'd-1',
+      truckId: 't-1',
+      refuelDate: '2026-12-16',
+      km: 120000,
+      liters: 40,
+    });
     await settled();
     field(home, 'refuel-km').value = '120000';
     field(home, 'refuel-liters').value = '40';
@@ -100,7 +107,9 @@ describe('bp-refuel-home · repostajes', () => {
     expect(input.km).toBe(120000);
     expect(input.liters).toBe(40);
     expect(input.refuelDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(input.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(input.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
     expect(home.querySelector('.refuel-status')?.textContent).toContain('guardado');
   });
 

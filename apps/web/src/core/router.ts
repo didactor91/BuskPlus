@@ -71,11 +71,15 @@ export function createRouter(options: RouterOptions): Router {
     const mounted = await route.load();
     if (epoch !== navigationEpoch || !started) return;
     outlet.replaceChildren(mounted);
-    currentPath = normalizePath(path) === normalizePath(route.path) ? normalizePath(path) : normalizePath(fallbackPath);
+    currentPath =
+      normalizePath(path) === normalizePath(route.path)
+        ? normalizePath(path)
+        : normalizePath(fallbackPath);
     document.title = appTitle(currentPath, findRoute(currentPath));
     const target = focusableView(mounted) ?? outlet;
     if (!(target instanceof HTMLElement)) return;
-    if (target === outlet && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    if (target === outlet && !target.hasAttribute('tabindex'))
+      target.setAttribute('tabindex', '-1');
     target.focus({ preventScroll: true });
   };
 
@@ -90,9 +94,10 @@ export function createRouter(options: RouterOptions): Router {
 
   const onClick = (event: MouseEvent): void => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey) return;
-    const anchor = (event.target ?? event.currentTarget) instanceof Element
-      ? (event.target as Element).closest('a[data-route]')
-      : null;
+    const anchor =
+      (event.target ?? event.currentTarget) instanceof Element
+        ? (event.target as Element).closest('a[data-route]')
+        : null;
     if (!anchor) return;
     const path = anchor.getAttribute('href');
     if (path === null) return;

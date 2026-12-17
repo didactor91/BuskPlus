@@ -48,7 +48,9 @@ function toStore(row: StoreRow): Store {
 /** Every store in the catalog (admin read). Deterministic ordering keeps the
  *  serialized body (and thus the ETag) stable. */
 export async function listAllStores(sql: Sql): Promise<readonly Store[]> {
-  const rows = await sql<StoreRow[]>`SELECT id, client_id, shop_code, name, address, city, lat, lng, phone, opening, has_wifi, active
+  const rows = await sql<
+    StoreRow[]
+  >`SELECT id, client_id, shop_code, name, address, city, lat, lng, phone, opening, has_wifi, active
     FROM stores
     ORDER BY client_id, lower(name), shop_code`;
   return rows.map(toStore);
@@ -88,8 +90,13 @@ export function toFacility(row: FacilityRow, docks: readonly DockRow[]): Facilit
 }
 
 /** Only the stores of the clients the user belongs to via `user_clients`. */
-export async function listStoresForUserClients(sql: Sql, userId: string): Promise<readonly Store[]> {
-  const rows = await sql<StoreRow[]>`SELECT s.id, s.client_id, s.shop_code, s.name, s.address, s.city, s.lat, s.lng, s.phone, s.opening, s.has_wifi, s.active
+export async function listStoresForUserClients(
+  sql: Sql,
+  userId: string,
+): Promise<readonly Store[]> {
+  const rows = await sql<
+    StoreRow[]
+  >`SELECT s.id, s.client_id, s.shop_code, s.name, s.address, s.city, s.lat, s.lng, s.phone, s.opening, s.has_wifi, s.active
     FROM stores s
     WHERE EXISTS (
       SELECT 1 FROM user_clients uc
@@ -116,7 +123,11 @@ export async function listFacilityDocks(sql: Sql, facilityId: string): Promise<r
 }
 
 /** True when the user belongs to the client through `user_clients`. */
-export async function isUserClientMember(sql: Sql, userId: string, clientId: string): Promise<boolean> {
+export async function isUserClientMember(
+  sql: Sql,
+  userId: string,
+  clientId: string,
+): Promise<boolean> {
   const rows = await sql<{ n: number }[]>`SELECT count(*)::int AS n
     FROM user_clients
     WHERE user_id = ${userId} AND client_id = ${clientId}`;

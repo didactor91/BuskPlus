@@ -64,7 +64,9 @@ describe('TEST_DATABASE_URL service mode', () => {
     const admin = postgres(serviceBaseUrl, { max: 1, connect_timeout: 15 });
     try {
       await stopTestDatabase(isolated);
-      const remaining = await admin<{ datname: string }[]>`SELECT datname FROM pg_database WHERE datname = ${name}`;
+      const remaining = await admin<
+        { datname: string }[]
+      >`SELECT datname FROM pg_database WHERE datname = ${name}`;
       expect(remaining).toHaveLength(0);
     } finally {
       await admin.end({ timeout: 1 });

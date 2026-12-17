@@ -20,7 +20,10 @@ function jsonResponse(status: number, body: unknown): Response {
   } as unknown as Response;
 }
 
-function fetchRecorder(response: Response, networkError?: unknown): {
+function fetchRecorder(
+  response: Response,
+  networkError?: unknown,
+): {
   fetch: (url: string, init: RequestInit) => Promise<Response>;
   calls: Array<{ url: string; init: RequestInit }>;
 } {

@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import './bp-select-search.js';
 import type { BpSelectSearch, BpSelectSearchOption } from './bp-select-search.js';
 
-const settled = (): Promise<void> => new Promise((resolve) => {
-  setTimeout(resolve, 0);
-});
+const settled = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 
 const OPTIONS: readonly BpSelectSearchOption[] = [
   { value: 'a', label: 'Alicante' },

@@ -39,7 +39,11 @@ interface StopRow {
   readonly types: string[];
 }
 
-function mapTemplate(row: TemplateRow, tripRows: readonly TripRow[], stopRows: readonly StopRow[]): PlanTemplate {
+function mapTemplate(
+  row: TemplateRow,
+  tripRows: readonly TripRow[],
+  stopRows: readonly StopRow[],
+): PlanTemplate {
   const stopsByTrip = new Map<string, StopRow[]>();
   for (const stop of stopRows) {
     const list = stopsByTrip.get(stop.plan_trip_id) ?? [];
@@ -77,7 +81,11 @@ async function insertTemplateChildren(
 ): Promise<void> {
   // Shared invariant with trips: every stop references a store of the
   // template's own client (TDD §7 stores are client-scoped).
-  await validateStoresBelongToClient(handle, clientId, trips.flatMap((trip) => trip.stops.map((stop) => stop.storeId)));
+  await validateStoresBelongToClient(
+    handle,
+    clientId,
+    trips.flatMap((trip) => trip.stops.map((stop) => stop.storeId)),
+  );
 
   const counters = new Map<string, number>();
   for (const trip of trips) {
@@ -113,7 +121,10 @@ export async function createTemplate(sql: Sql, input: CreateTemplateInput): Prom
   return stored;
 }
 
-async function loadTemplateRows(handle: Sql | TransactionSql, templateId: string): Promise<{
+async function loadTemplateRows(
+  handle: Sql | TransactionSql,
+  templateId: string,
+): Promise<{
   readonly template: TemplateRow | null;
   readonly trips: readonly TripRow[];
   readonly stops: readonly StopRow[];
@@ -124,13 +135,16 @@ async function loadTemplateRows(handle: Sql | TransactionSql, templateId: string
   if (template === null) {
     return { template: null, trips: [], stops: [] };
   }
-  const trips = await handle<TripRow[]>`SELECT id, template_id, weekday, shift, position, kind, load_label
+  const trips = await handle<
+    TripRow[]
+  >`SELECT id, template_id, weekday, shift, position, kind, load_label
     FROM plan_trips WHERE template_id = ${templateId}
     ORDER BY weekday, shift, position`;
   const tripIds = trips.map((trip) => trip.id);
-  const stops = tripIds.length === 0
-    ? []
-    : await handle<StopRow[]>`SELECT id, plan_trip_id, position, store_id, types
+  const stops =
+    tripIds.length === 0
+      ? []
+      : await handle<StopRow[]>`SELECT id, plan_trip_id, position, store_id, types
         FROM plan_stops WHERE plan_trip_id = ANY(${tripIds}::uuid[])
         ORDER BY position`;
   return { template, trips, stops };
@@ -146,14 +160,18 @@ export async function loadTemplate(sql: Sql, templateId: string): Promise<PlanTe
  * Lists templates ordered deterministically; `clientIds === null` means all
  * (admin), otherwise only the given clients (`user_clients` scoping).
  */
-export async function listTemplates(sql: Sql, clientIds: readonly string[] | null): Promise<readonly PlanTemplate[]> {
-  const rows = clientIds === null
-    ? await sql<TemplateRow[]>`SELECT id, client_id, truck_id, name, route_no
+export async function listTemplates(
+  sql: Sql,
+  clientIds: readonly string[] | null,
+): Promise<readonly PlanTemplate[]> {
+  const rows =
+    clientIds === null
+      ? await sql<TemplateRow[]>`SELECT id, client_id, truck_id, name, route_no
         FROM plan_templates
         ORDER BY client_id, lower(name), id`
-    : clientIds.length === 0
-      ? []
-      : await sql<TemplateRow[]>`SELECT id, client_id, truck_id, name, route_no
+      : clientIds.length === 0
+        ? []
+        : await sql<TemplateRow[]>`SELECT id, client_id, truck_id, name, route_no
           FROM plan_templates
           WHERE client_id = ANY(${[...clientIds]}::uuid[])
           ORDER BY client_id, lower(name), id`;
@@ -162,13 +180,16 @@ export async function listTemplates(sql: Sql, clientIds: readonly string[] | nul
   }
 
   const templateIds = rows.map((row) => row.id);
-  const trips = await sql<TripRow[]>`SELECT id, template_id, weekday, shift, position, kind, load_label
+  const trips = await sql<
+    TripRow[]
+  >`SELECT id, template_id, weekday, shift, position, kind, load_label
     FROM plan_trips WHERE template_id = ANY(${templateIds}::uuid[])
     ORDER BY weekday, shift, position`;
   const tripIds = trips.map((trip) => trip.id);
-  const stops = tripIds.length === 0
-    ? []
-    : await sql<StopRow[]>`SELECT id, plan_trip_id, position, store_id, types
+  const stops =
+    tripIds.length === 0
+      ? []
+      : await sql<StopRow[]>`SELECT id, plan_trip_id, position, store_id, types
         FROM plan_stops WHERE plan_trip_id = ANY(${tripIds}::uuid[])
         ORDER BY position`;
 
@@ -182,7 +203,11 @@ export async function listTemplates(sql: Sql, clientIds: readonly string[] | nul
   return rows.map((row) => {
     const tripRows = tripsByTemplate.get(row.id) ?? [];
     const tripIdsOfTemplate = new Set(tripRows.map((trip) => trip.id));
-    return mapTemplate(row, tripRows, stops.filter((stop) => tripIdsOfTemplate.has(stop.plan_trip_id)));
+    return mapTemplate(
+      row,
+      tripRows,
+      stops.filter((stop) => tripIdsOfTemplate.has(stop.plan_trip_id)),
+    );
   });
 }
 
@@ -191,7 +216,11 @@ export async function listTemplates(sql: Sql, clientIds: readonly string[] | nul
  * a full replacement of the trip list (its stops cascade). Returns `null`
  * when the template does not exist.
  */
-export async function updateTemplate(sql: Sql, templateId: string, patch: PatchTemplateInput): Promise<PlanTemplate | null> {
+export async function updateTemplate(
+  sql: Sql,
+  templateId: string,
+  patch: PatchTemplateInput,
+): Promise<PlanTemplate | null> {
   return sql.begin(async (tx) => {
     const { template } = await loadTemplateRows(tx, templateId);
     if (template === null) {

@@ -78,9 +78,9 @@ export class BpLanding extends HTMLElement {
     const lead = document.createElement('p');
     lead.className = 'lead';
     lead.textContent =
-      'BuskPlu es una utilidad para conductores de camión que suministran a los supermercados PlusFresc: '
-      + 'consulta las tiendas, organiza tu ruta, sigue el plan semanal y prepara la carga del camión '
-      + 'desde el móvil, también sin conexión.';
+      'BuskPlu es una utilidad para conductores de camión que suministran a los supermercados PlusFresc: ' +
+      'consulta las tiendas, organiza tu ruta, sigue el plan semanal y prepara la carga del camión ' +
+      'desde el móvil, también sin conexión.';
 
     const capsList = document.createElement('ul');
     capsList.className = 'caps';
@@ -113,9 +113,9 @@ export class BpLanding extends HTMLElement {
     source.className = 'muted source';
     source.append(
       document.createTextNode(
-        'La información de las tiendas es real y pública: procede de la web oficial de PlusFresc, '
-          + 'consultada mediante su API pública de tiendas (por ejemplo, '
-          + '/wp-json/plusfresc-api/v1/shop-details/44). Fuente: ',
+        'La información de las tiendas es real y pública: procede de la web oficial de PlusFresc, ' +
+          'consultada mediante su API pública de tiendas (por ejemplo, ' +
+          '/wp-json/plusfresc-api/v1/shop-details/44). Fuente: ',
       ),
       sourceLink(),
       document.createTextNode('.'),

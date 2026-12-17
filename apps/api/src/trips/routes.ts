@@ -9,8 +9,19 @@ import type { Sql } from 'postgres';
 import { z } from 'zod';
 
 import type { EncKey } from '../core/config';
-import { assertOwnership, authGuard, requireUser, roleGuard, writeAudit, type AuthUser } from '../auth';
-import { createRateLimiter, rateLimitPreHandler, type RateLimiterOptions } from '../auth/rate-limit';
+import {
+  assertOwnership,
+  authGuard,
+  requireUser,
+  roleGuard,
+  writeAudit,
+  type AuthUser,
+} from '../auth';
+import {
+  createRateLimiter,
+  rateLimitPreHandler,
+  type RateLimiterOptions,
+} from '../auth/rate-limit';
 import type { AppConfig } from '../core/config';
 import { AppError } from '../core/errors';
 import { isoDateSchema } from '@buskplu/schema';
@@ -55,7 +66,12 @@ function validationError(detail: string): AppError {
 }
 
 function notFound(): AppError {
-  return new AppError({ code: 'NOT_FOUND', status: 404, title: 'Not Found', detail: 'Trip not found' });
+  return new AppError({
+    code: 'NOT_FOUND',
+    status: 404,
+    title: 'Not Found',
+    detail: 'Trip not found',
+  });
 }
 
 /** Same answer for malformed and unknown ids: never a 500 from the database. */
@@ -90,7 +106,11 @@ export async function applyTripUpdate(
     await validateTruckExists(sql, patch.truckId);
   }
   if (patch.stops !== undefined) {
-    await validateStoresBelongToClient(sql, current.clientId, patch.stops.map((stop) => stop.storeId));
+    await validateStoresBelongToClient(
+      sql,
+      current.clientId,
+      patch.stops.map((stop) => stop.storeId),
+    );
   }
 
   const updated = await updateTrip(sql, encKeys, tripId, input.version, patch);
@@ -120,44 +140,62 @@ export function registerTrips(app: FastifyInstance, options: TripsRoutesOptions)
   const driverOrAdmin = roleGuard('driver', 'admin');
   const writeRate = rateLimitPreHandler(createRateLimiter(options.writeRate ?? WRITE_RATE_DEFAULT));
 
-  app.post('/api/v1/trips', { preHandler: [authenticated, driverOnly, writeRate] }, async (request, reply) => {
-    const user = requireUser(request);
-    const input = parseBody(createTripInputSchema, request.body);
+  app.post(
+    '/api/v1/trips',
+    { preHandler: [authenticated, driverOnly, writeRate] },
+    async (request, reply) => {
+      const user = requireUser(request);
+      const input = parseBody(createTripInputSchema, request.body);
 
-    // Idempotent replay (TDD §5.3): a create for an existing id returns the
-    // stored trip when the content matches; anything else is a conflict.
-    const existing = await loadTrip(sql, encKeys, input.id);
-    if (existing !== null) {
-      if (existing.driverId !== user.id) {
-        // Never disclose another driver's trip to the caller.
-        throw new AppError({ code: 'TRIP_ID_CONFLICT', status: 403, title: 'Conflict', detail: 'Trip id already in use' });
+      // Idempotent replay (TDD §5.3): a create for an existing id returns the
+      // stored trip when the content matches; anything else is a conflict.
+      const existing = await loadTrip(sql, encKeys, input.id);
+      if (existing !== null) {
+        if (existing.driverId !== user.id) {
+          // Never disclose another driver's trip to the caller.
+          throw new AppError({
+            code: 'TRIP_ID_CONFLICT',
+            status: 403,
+            title: 'Conflict',
+            detail: 'Trip id already in use',
+          });
+        }
+        const target = createCommandOf(input, input.clientId ?? existing.clientId, user.id);
+        if (contentsEqual(contentOfTrip(existing), contentOfCommand(target))) {
+          return reply.status(200).send(existing);
+        }
+        throw new AppError({
+          code: 'TRIP_EXISTS',
+          status: 409,
+          title: 'Conflict',
+          detail: 'A different trip already uses this id',
+        });
       }
-      const target = createCommandOf(input, input.clientId ?? existing.clientId, user.id);
-      if (contentsEqual(contentOfTrip(existing), contentOfCommand(target))) {
-        return reply.status(200).send(existing);
+
+      const clientId = await resolveClientForDriver(sql, user, input.clientId);
+      await validateTruckExists(sql, input.truckId);
+      await validateStoresBelongToClient(
+        sql,
+        clientId,
+        input.stops.map((stop) => stop.storeId),
+      );
+
+      await createTrip(sql, encKeys, createCommandOf(input, clientId, user.id));
+      await writeAudit(sql, {
+        actorId: user.id,
+        action: 'trip.created',
+        entity: 'trip',
+        entityId: input.id,
+        diff: { km_start: input.kmStart, stops: input.stops.length },
+      });
+
+      const stored = await loadTrip(sql, encKeys, input.id);
+      if (stored === null) {
+        throw new Error(`trip ${input.id} vanished right after creation`);
       }
-      throw new AppError({ code: 'TRIP_EXISTS', status: 409, title: 'Conflict', detail: 'A different trip already uses this id' });
-    }
-
-    const clientId = await resolveClientForDriver(sql, user, input.clientId);
-    await validateTruckExists(sql, input.truckId);
-    await validateStoresBelongToClient(sql, clientId, input.stops.map((stop) => stop.storeId));
-
-    await createTrip(sql, encKeys, createCommandOf(input, clientId, user.id));
-    await writeAudit(sql, {
-      actorId: user.id,
-      action: 'trip.created',
-      entity: 'trip',
-      entityId: input.id,
-      diff: { km_start: input.kmStart, stops: input.stops.length },
-    });
-
-    const stored = await loadTrip(sql, encKeys, input.id);
-    if (stored === null) {
-      throw new Error(`trip ${input.id} vanished right after creation`);
-    }
-    return reply.status(201).send(stored);
-  });
+      return reply.status(201).send(stored);
+    },
+  );
 
   app.patch<{ Params: { id: string } }>(
     '/api/v1/trips/:id',
@@ -220,7 +258,12 @@ export function registerTrips(app: FastifyInstance, options: TripsRoutesOptions)
       driverId = driverFilter ?? null;
     } else {
       if (driverFilter !== undefined && driverFilter !== user.id) {
-        throw new AppError({ code: 'FORBIDDEN', status: 403, title: 'Forbidden', detail: 'Drivers only see their own trips' });
+        throw new AppError({
+          code: 'FORBIDDEN',
+          status: 403,
+          title: 'Forbidden',
+          detail: 'Drivers only see their own trips',
+        });
       }
       driverId = user.id;
     }

@@ -62,7 +62,11 @@ export class BpTabs extends BaseElement {
     root.append(list);
   }
 
-  protected override onAttribute(name: string, _oldValue: string | null, newValue: string | null): void {
+  protected override onAttribute(
+    name: string,
+    _oldValue: string | null,
+    newValue: string | null,
+  ): void {
     if (name === 'items') {
       const fallbackPlus = (raw: string): readonly TabItem[] => {
         try {
@@ -149,12 +153,11 @@ export class BpTabs extends BaseElement {
     const step = this.#keyStep(event.key);
     if (step === 0) return;
     event.preventDefault();
-    const target = step === 'first' ? 0 : step === 'last' ? lengths - 1 : this.#selectedIndex + step;
+    const target =
+      step === 'first' ? 0 : step === 'last' ? lengths - 1 : this.#selectedIndex + step;
     this.#select(target, true);
     const root = this.shadowRoot;
-    const selected = root?.querySelector<HTMLElement>(
-      `[role="tab"][aria-selected="true"]`,
-    );
+    const selected = root?.querySelector<HTMLElement>(`[role="tab"][aria-selected="true"]`);
     selected?.focus({ preventScroll: true });
   }
 
@@ -176,9 +179,8 @@ export class BpTabs extends BaseElement {
   }
 
   #onClick(event: MouseEvent): void {
-    const target = event.target instanceof Element
-      ? event.target.closest<HTMLElement>('[role="tab"]')
-      : null;
+    const target =
+      event.target instanceof Element ? event.target.closest<HTMLElement>('[role="tab"]') : null;
     if (!target) return;
     const values = this.#tabValues();
     const index = target.dataset.value !== undefined ? values.indexOf(target.dataset.value) : -1;

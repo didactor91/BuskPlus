@@ -38,15 +38,35 @@ beforeAll(async () => {
   h = await startAuthHarness();
   app = makeAuthApp(h);
 
-  await seedUser(h.sql, h.config, { email: 'employee@example.com', password: 'pw-emp', role: 'employee', name: 'Employee' });
-  adminId = await seedUser(h.sql, h.config, { email: 'admin@example.com', password: 'pw-admin', role: 'admin', name: 'Admin' });
-  driverAId = await seedUser(h.sql, h.config, { email: 'driver-a@example.com', password: 'pw-a', role: 'driver', name: 'Driver A' });
-  driverBId = await seedUser(h.sql, h.config, { email: 'driver-b@example.com', password: 'pw-b', role: 'driver', name: 'Driver B' });
+  await seedUser(h.sql, h.config, {
+    email: 'employee@example.com',
+    password: 'pw-emp',
+    role: 'employee',
+    name: 'Employee',
+  });
+  adminId = await seedUser(h.sql, h.config, {
+    email: 'admin@example.com',
+    password: 'pw-admin',
+    role: 'admin',
+    name: 'Admin',
+  });
+  driverAId = await seedUser(h.sql, h.config, {
+    email: 'driver-a@example.com',
+    password: 'pw-a',
+    role: 'driver',
+    name: 'Driver A',
+  });
+  driverBId = await seedUser(h.sql, h.config, {
+    email: 'driver-b@example.com',
+    password: 'pw-b',
+    role: 'driver',
+    name: 'Driver B',
+  });
 
-  truckId = (
-    first(
-      await h.sql<{ id: string }[]>`INSERT INTO trucks (plate, alias) VALUES ('7788-RFL', 'Refuel Truck') RETURNING id`,
-    )
+  truckId = first(
+    await h.sql<
+      { id: string }[]
+    >`INSERT INTO trucks (plate, alias) VALUES ('7788-RFL', 'Refuel Truck') RETURNING id`,
   ).id;
 
   adminCookie = await loginCookie(app, 'admin@example.com', 'pw-admin');
@@ -82,7 +102,14 @@ function uuidv7(): string {
 }
 
 function refuelPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return { id: uuidv7(), truckId, refuelDate: '2026-03-12', km: 120_500, liters: 45.5, ...overrides };
+  return {
+    id: uuidv7(),
+    truckId,
+    refuelDate: '2026-03-12',
+    km: 120_500,
+    liters: 45.5,
+    ...overrides,
+  };
 }
 
 interface RefuelDto {
@@ -103,18 +130,30 @@ describe('POST /refuels (driver, admin)', () => {
     const response = await post('/api/v1/refuels', driverACookie, refuelPayload());
     expect(response.statusCode).toBe(201);
     const refuel = refuelOf(response);
-    expect(refuel).toMatchObject({ driverId: driverAId, truckId, refuelDate: '2026-03-12', km: 120_500, liters: 45.5 });
+    expect(refuel).toMatchObject({
+      driverId: driverAId,
+      truckId,
+      refuelDate: '2026-03-12',
+      km: 120_500,
+      liters: 45.5,
+    });
 
     const replay = await post('/api/v1/refuels', driverACookie, refuelPayload({ id: refuel.id }));
     expect(replay.statusCode).toBe(409);
     expect(replay.json()).toMatchObject({ code: 'REFUEL_EXISTS' });
 
-    const audits = await h.sql<{ action: string }[]>`SELECT action FROM audit_log WHERE entity = 'refuel' AND entity_id = ${refuel.id}`;
+    const audits = await h.sql<
+      { action: string }[]
+    >`SELECT action FROM audit_log WHERE entity = 'refuel' AND entity_id = ${refuel.id}`;
     expect(audits.map((row) => row.action)).toEqual(['refuel.created']);
   });
 
   it('an admin can create a refuel for a driver; a driver cannot forge another driver', async () => {
-    const forDriver = await post('/api/v1/refuels', adminCookie, refuelPayload({ driverId: driverBId }));
+    const forDriver = await post(
+      '/api/v1/refuels',
+      adminCookie,
+      refuelPayload({ driverId: driverBId }),
+    );
     expect(forDriver.statusCode).toBe(201);
     expect(refuelOf(forDriver)).toMatchObject({ driverId: driverBId });
 
@@ -122,23 +161,39 @@ describe('POST /refuels (driver, admin)', () => {
     expect(selfByDefault.statusCode).toBe(201);
     expect(refuelOf(selfByDefault).driverId).not.toBe(driverBId);
 
-    const forged = await post('/api/v1/refuels', driverACookie, refuelPayload({ driverId: driverBId }));
+    const forged = await post(
+      '/api/v1/refuels',
+      driverACookie,
+      refuelPayload({ driverId: driverBId }),
+    );
     expect(forged.statusCode).toBe(403);
     expect(forged.json()).toMatchObject({ code: 'FORBIDDEN' });
   });
 
   it('validates truck existence, liters and dates', async () => {
-    const unknownTruck = await post('/api/v1/refuels', driverACookie, refuelPayload({ truckId: crypto.randomUUID() }));
+    const unknownTruck = await post(
+      '/api/v1/refuels',
+      driverACookie,
+      refuelPayload({ truckId: crypto.randomUUID() }),
+    );
     expect(unknownTruck.statusCode).toBe(400);
     expect(unknownTruck.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
 
     const zeroLiters = await post('/api/v1/refuels', driverACookie, refuelPayload({ liters: 0 }));
     expect(zeroLiters.statusCode).toBe(400);
 
-    const badDate = await post('/api/v1/refuels', driverACookie, refuelPayload({ refuelDate: '12/03/2026' }));
+    const badDate = await post(
+      '/api/v1/refuels',
+      driverACookie,
+      refuelPayload({ refuelDate: '12/03/2026' }),
+    );
     expect(badDate.statusCode).toBe(400);
 
-    const badId = await post('/api/v1/refuels', driverACookie, refuelPayload({ id: crypto.randomUUID() }));
+    const badId = await post(
+      '/api/v1/refuels',
+      driverACookie,
+      refuelPayload({ id: crypto.randomUUID() }),
+    );
     expect(badId.statusCode).toBe(400);
   });
 
@@ -161,7 +216,14 @@ describe('GET /api/v1/admin/refuels (admin list, T-210)', () => {
     expect(Array.isArray(body.items)).toBe(true);
     expect(body.total).toBeGreaterThanOrEqual(body.items.length);
     for (const refuel of body.items) {
-      expect(refuel).toMatchObject({ id: expect.any(String), driverId: expect.any(String), truckId, refuelDate: expect.any(String), km: expect.any(Number), liters: expect.any(Number) });
+      expect(refuel).toMatchObject({
+        id: expect.any(String),
+        driverId: expect.any(String),
+        truckId,
+        refuelDate: expect.any(String),
+        km: expect.any(Number),
+        liters: expect.any(Number),
+      });
     }
 
     const forDriver = await get(`/api/v1/admin/refuels?driver=${driverBId}`, adminCookie);
@@ -219,8 +281,16 @@ describe('GET /refuels (driver own, admin all)', () => {
   });
 
   it('filters by inclusive date range', async () => {
-    await post('/api/v1/refuels', driverBCookie, refuelPayload({ refuelDate: '2026-02-01', km: 90_000, liters: 30 }));
-    await post('/api/v1/refuels', driverBCookie, refuelPayload({ refuelDate: '2026-02-20', km: 95_000, liters: 31 }));
+    await post(
+      '/api/v1/refuels',
+      driverBCookie,
+      refuelPayload({ refuelDate: '2026-02-01', km: 90_000, liters: 30 }),
+    );
+    await post(
+      '/api/v1/refuels',
+      driverBCookie,
+      refuelPayload({ refuelDate: '2026-02-20', km: 95_000, liters: 31 }),
+    );
 
     const february = await get('/api/v1/refuels?from=2026-02-01&to=2026-02-28', adminCookie);
     expect(february.statusCode).toBe(200);

@@ -103,10 +103,7 @@ describe('bp-load-home', () => {
   });
 
   it('defaults withEmpties off on the first trip of the shift', async () => {
-    seed(
-      [trip('t1', 'ruta', []), trip('t2', 'ruta', [])],
-      't1',
-    );
+    seed([trip('t1', 'ruta', []), trip('t2', 'ruta', [])], 't1');
     const home = makeHome();
     await settled();
     await settled();
@@ -114,10 +111,7 @@ describe('bp-load-home', () => {
   });
 
   it('defaults withEmpties on from the second trip of the shift', async () => {
-    seed(
-      [trip('t1', 'ruta', []), trip('t2', 'ruta', [])],
-      't2',
-    );
+    seed([trip('t1', 'ruta', []), trip('t2', 'ruta', [])], 't2');
     const home = makeHome();
     await settled();
     await settled();

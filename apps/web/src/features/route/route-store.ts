@@ -92,7 +92,10 @@ export function createRouteStore(persist?: PersistenceAdapter<RouteState>): Rout
     setTrip: (trip: RouteTrip): void => {
       store.set((state: RouteState): RouteState => {
         if (!state.trips.some((current) => current.id === trip.id)) return state;
-        return { ...state, trips: state.trips.map((current) => (current.id === trip.id ? trip : current)) };
+        return {
+          ...state,
+          trips: state.trips.map((current) => (current.id === trip.id ? trip : current)),
+        };
       });
     },
 
@@ -100,9 +103,7 @@ export function createRouteStore(persist?: PersistenceAdapter<RouteState>): Rout
       store.set((state: RouteState): RouteState => {
         const trips = state.trips.filter((trip) => trip.id !== id);
         if (trips.length === state.trips.length) return state;
-        const activeId = state.activeId !== id
-          ? state.activeId
-          : (trips[0]?.id ?? null);
+        const activeId = state.activeId !== id ? state.activeId : (trips[0]?.id ?? null);
         return { trips, activeId };
       });
     },
@@ -118,7 +119,12 @@ export function createRouteStore(persist?: PersistenceAdapter<RouteState>): Rout
             existing.types = mergeTypes(existing.types, parsedStop.types);
             continue;
           }
-          next.push({ storeId: parsedStop.id, types: [...parsedStop.types], carts: 0, done: false });
+          next.push({
+            storeId: parsedStop.id,
+            types: [...parsedStop.types],
+            carts: 0,
+            done: false,
+          });
         }
         return next;
       });
@@ -131,7 +137,9 @@ export function createRouteStore(persist?: PersistenceAdapter<RouteState>): Rout
         for (const type of types) {
           if (!deduped.includes(type)) deduped.push(type);
         }
-        return stops.map((stop, position) => (position === index ? { ...stop, types: deduped } : stop));
+        return stops.map((stop, position) =>
+          position === index ? { ...stop, types: deduped } : stop,
+        );
       });
     },
 

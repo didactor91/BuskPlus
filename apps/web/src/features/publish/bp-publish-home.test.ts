@@ -53,14 +53,17 @@ interface HomeHarness {
   flushResult: unknown;
 }
 
-function makeHome(context: DriverContext, flushResult: unknown = {
-  kind: 'flushed',
-  applied: 1,
-  duplicate: 0,
-  conflicts: [],
-  rejected: [],
-  deferred: [],
-}): HomeHarness {
+function makeHome(
+  context: DriverContext,
+  flushResult: unknown = {
+    kind: 'flushed',
+    applied: 1,
+    duplicate: 0,
+    conflicts: [],
+    rejected: [],
+    deferred: [],
+  },
+): HomeHarness {
   const { outbox, records } = memoryOutbox();
   const flushCalls: Array<{ force?: boolean }> = [];
   const home = document.createElement('bp-publish-home') as BpPublishHome;

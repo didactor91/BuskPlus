@@ -12,7 +12,8 @@
  *   ADR-007; checked in the service too so the error is clean).
  * - `TRIP_ID_CONFLICT` (403): the trip id exists and belongs to someone else.
  */
-import { PostgresError, type Sql, type TransactionSql } from 'postgres';import type { EncKey } from '../core/config';
+import { PostgresError, type Sql, type TransactionSql } from 'postgres';
+import type { EncKey } from '../core/config';
 import { AppError } from '../core/errors';
 import { decryptField, encryptField } from '../crypto';
 import { tripSchema, tripStopSchema } from '@buskplu/schema';
@@ -129,7 +130,12 @@ function forbidden(detail: string): AppError {
 }
 
 function notFound(): AppError {
-  return new AppError({ code: 'NOT_FOUND', status: 404, title: 'Not Found', detail: 'Trip not found' });
+  return new AppError({
+    code: 'NOT_FOUND',
+    status: 404,
+    title: 'Not Found',
+    detail: 'Trip not found',
+  });
 }
 
 /** Unique-violation probe against a named constraint. */
@@ -143,10 +149,19 @@ function isUniqueViolation(error: unknown, constraint: string): boolean {
 
 // --- mapping -----------------------------------------------------------------
 
-function mapStop(row: StopRow, docks: Readonly<Record<string, number>>, encKeys: readonly EncKey[]): TripStopDto {
-  const note = row.note_enc === null
-    ? null
-    : decryptField({ table: 'trip_stops', column: 'note_enc', id: row.id }, row.note_enc, encKeys).toString('utf8');
+function mapStop(
+  row: StopRow,
+  docks: Readonly<Record<string, number>>,
+  encKeys: readonly EncKey[],
+): TripStopDto {
+  const note =
+    row.note_enc === null
+      ? null
+      : decryptField(
+          { table: 'trip_stops', column: 'note_enc', id: row.id },
+          row.note_enc,
+          encKeys,
+        ).toString('utf8');
   return {
     ...tripStopSchema.parse({
       id: row.id,
@@ -175,7 +190,12 @@ function docksByStopOf(dockRows: readonly DockRow[]): DocksByStop {
   return { get: (stopId) => map.get(stopId) ?? {} };
 }
 
-function mapTrip(row: TripRow, stopRows: readonly StopRow[], dockRows: readonly DockRow[], encKeys: readonly EncKey[]): TripDto {
+function mapTrip(
+  row: TripRow,
+  stopRows: readonly StopRow[],
+  dockRows: readonly DockRow[],
+  encKeys: readonly EncKey[],
+): TripDto {
   const docks = docksByStopOf(dockRows);
   const mappedStops = stopRows.map((stop) => mapStop(stop, docks.get(stop.id), encKeys));
   const parsed = tripSchema.parse({
@@ -212,8 +232,13 @@ function mapTrip(row: TripRow, stopRows: readonly StopRow[], dockRows: readonly 
 // --- validation helpers ------------------------------------------------------
 
 /** The truck must exist (TDD §7 `trucks`). */
-export async function validateTruckExists(sql: Sql | TransactionSql, truckId: string): Promise<void> {
-  const rows = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM trucks WHERE id = ${truckId}`;
+export async function validateTruckExists(
+  sql: Sql | TransactionSql,
+  truckId: string,
+): Promise<void> {
+  const rows = await sql<
+    { n: number }[]
+  >`SELECT count(*)::int AS n FROM trucks WHERE id = ${truckId}`;
   if ((rows[0]?.n ?? 0) === 0) {
     throw validationError(`truck ${truckId} does not exist`);
   }
@@ -223,7 +248,11 @@ export async function validateTruckExists(sql: Sql | TransactionSql, truckId: st
  * Every stop must reference a store of the SAME client (TDD §7: stores are
  * client-scoped), so a trip cannot carry another client's catalog.
  */
-export async function validateStoresBelongToClient(sql: Sql | TransactionSql, clientId: string, storeIds: readonly string[]): Promise<void> {
+export async function validateStoresBelongToClient(
+  sql: Sql | TransactionSql,
+  clientId: string,
+  storeIds: readonly string[],
+): Promise<void> {
   const unique = new Set(storeIds);
   if (unique.size === 0) {
     return;
@@ -242,19 +271,27 @@ export async function validateStoresBelongToClient(sql: Sql | TransactionSql, cl
  * the driver's `default_client_id`; otherwise the single membership; without
  * any, the payload must carry the client explicitly.
  */
-export async function resolveClientForDriver(sql: Sql, user: AuthUser, requested: string | undefined): Promise<string> {
+export async function resolveClientForDriver(
+  sql: Sql,
+  user: AuthUser,
+  requested: string | undefined,
+): Promise<string> {
   if (requested !== undefined) {
     if (!(await isUserClientMember(sql, user.id, requested))) {
       throw forbidden('You do not belong to this client');
     }
     return requested;
   }
-  const users = await sql<{ default_client_id: string | null }[]>`SELECT default_client_id FROM users WHERE id = ${user.id}`;
+  const users = await sql<
+    { default_client_id: string | null }[]
+  >`SELECT default_client_id FROM users WHERE id = ${user.id}`;
   const defaultClient = users[0]?.default_client_id;
   if (defaultClient !== null && defaultClient !== undefined) {
     return defaultClient;
   }
-  const memberships = await sql<{ client_id: string }[]>`SELECT client_id FROM user_clients WHERE user_id = ${user.id} ORDER BY client_id`;
+  const memberships = await sql<
+    { client_id: string }[]
+  >`SELECT client_id FROM user_clients WHERE user_id = ${user.id} ORDER BY client_id`;
   if (memberships.length === 1) {
     const single = memberships[0]?.client_id;
     if (single !== undefined) {
@@ -267,22 +304,30 @@ export async function resolveClientForDriver(sql: Sql, user: AuthUser, requested
 // --- row loading (pool or transaction) ---------------------------------------
 
 /** Loads the full trip inside whatever handle the caller owns. */
-async function loadTripRows(handle: Sql | TransactionSql, tripId: string): Promise<{
+async function loadTripRows(
+  handle: Sql | TransactionSql,
+  tripId: string,
+): Promise<{
   readonly trip: TripRow | null;
   readonly stops: readonly StopRow[];
   readonly docks: readonly DockRow[];
 }> {
-  const trips = await handle<TripRow[]>`SELECT id, client_id, driver_id, truck_id, trip_date, shift, kind, load_label, status, km_start, km_end, opened_at, closed_at, version
+  const trips = await handle<
+    TripRow[]
+  >`SELECT id, client_id, driver_id, truck_id, trip_date, shift, kind, load_label, status, km_start, km_end, opened_at, closed_at, version
     FROM trips WHERE id = ${tripId}`;
   const trip = trips[0] ?? null;
   if (trip === null) {
     return { trip: null, stops: [], docks: [] };
   }
-  const stops = await handle<StopRow[]>`SELECT id, trip_id, position, store_id, types, carts, done, note_enc
+  const stops = await handle<
+    StopRow[]
+  >`SELECT id, trip_id, position, store_id, types, carts, done, note_enc
     FROM trip_stops WHERE trip_id = ${tripId} ORDER BY position`;
-  const docks = stops.length === 0
-    ? []
-    : await handle<DockRow[]>`SELECT trip_stop_id, dock, carts FROM trip_stop_docks
+  const docks =
+    stops.length === 0
+      ? []
+      : await handle<DockRow[]>`SELECT trip_stop_id, dock, carts FROM trip_stop_docks
         WHERE trip_stop_id = ANY(${stops.map((stop) => stop.id)}::uuid[])`;
   return { trip, stops, docks };
 }
@@ -296,9 +341,14 @@ async function insertStops(
   stops: readonly TripStopInput[],
 ): Promise<void> {
   for (const [position, stop] of stops.entries()) {
-    const noteEnc = stop.note === null
-      ? null
-      : encryptField({ table: 'trip_stops', column: 'note_enc', id: stop.id }, stop.note, encKeys);
+    const noteEnc =
+      stop.note === null
+        ? null
+        : encryptField(
+            { table: 'trip_stops', column: 'note_enc', id: stop.id },
+            stop.note,
+            encKeys,
+          );
     await handle`INSERT INTO trip_stops (id, trip_id, position, store_id, types, carts, done, note_enc)
       VALUES (${stop.id}, ${tripId}, ${position}, ${stop.storeId}, ${stop.types}, ${stop.carts}, ${stop.done}, ${noteEnc})`;
     for (const [dock, carts] of Object.entries(stop.docks)) {
@@ -311,7 +361,11 @@ async function insertStops(
 // --- commands ----------------------------------------------------------------
 
 /** Inserts the trip and its stops in one transaction. Throws conflict errors. */
-export async function createTrip(sql: Sql, encKeys: readonly EncKey[], command: CreateTripCommand): Promise<void> {
+export async function createTrip(
+  sql: Sql,
+  encKeys: readonly EncKey[],
+  command: CreateTripCommand,
+): Promise<void> {
   try {
     await sql.begin(async (tx) => {
       await tx`INSERT INTO trips (id, client_id, driver_id, truck_id, trip_date, shift, kind, load_label, status, km_start)
@@ -352,7 +406,10 @@ export async function updateTrip(
       throw conflict('TRIP_CLOSED', 'A closed trip cannot be modified');
     }
     if (row.version !== expectedVersion) {
-      throw conflict('VERSION_CONFLICT', `Expected version ${expectedVersion}, but the trip is at version ${row.version}`);
+      throw conflict(
+        'VERSION_CONFLICT',
+        `Expected version ${expectedVersion}, but the trip is at version ${row.version}`,
+      );
     }
 
     const nextVersion = row.version + 1;
@@ -382,7 +439,12 @@ export async function updateTrip(
 }
 
 /** Closes the trip with its final km (TDD §8); closed trips are immutable. */
-export async function closeTrip(sql: Sql, encKeys: readonly EncKey[], tripId: string, kmEnd: number): Promise<TripDto> {
+export async function closeTrip(
+  sql: Sql,
+  encKeys: readonly EncKey[],
+  tripId: string,
+  kmEnd: number,
+): Promise<TripDto> {
   return sql.begin(async (tx) => {
     const current = await loadTripRows(tx, tripId);
     const row = current.trip;
@@ -412,7 +474,11 @@ export async function closeTrip(sql: Sql, encKeys: readonly EncKey[], tripId: st
 // --- queries -----------------------------------------------------------------
 
 /** Loads one trip with its stops and docks, or `null` when absent. */
-export async function loadTrip(sql: Sql, encKeys: readonly EncKey[], tripId: string): Promise<TripDto | null> {
+export async function loadTrip(
+  sql: Sql,
+  encKeys: readonly EncKey[],
+  tripId: string,
+): Promise<TripDto | null> {
   const { trip, stops, docks } = await loadTripRows(sql, tripId);
   return trip === null ? null : mapTrip(trip, stops, docks, encKeys);
 }
@@ -424,8 +490,14 @@ export interface TripFilter {
 }
 
 /** Lists trips newest-first, filtered by driver and inclusive date range. */
-export async function listTrips(sql: Sql, encKeys: readonly EncKey[], filter: TripFilter): Promise<readonly TripDto[]> {
-  const rows = await sql<TripRow[]>`SELECT id, client_id, driver_id, truck_id, trip_date, shift, kind, load_label, status, km_start, km_end, opened_at, closed_at, version
+export async function listTrips(
+  sql: Sql,
+  encKeys: readonly EncKey[],
+  filter: TripFilter,
+): Promise<readonly TripDto[]> {
+  const rows = await sql<
+    TripRow[]
+  >`SELECT id, client_id, driver_id, truck_id, trip_date, shift, kind, load_label, status, km_start, km_end, opened_at, closed_at, version
     FROM trips
     WHERE (${filter.driverId}::uuid IS NULL OR driver_id = ${filter.driverId}::uuid)
       AND (${filter.from}::date IS NULL OR trip_date >= ${filter.from}::date)
@@ -436,7 +508,9 @@ export async function listTrips(sql: Sql, encKeys: readonly EncKey[], filter: Tr
   }
 
   const tripIds = rows.map((row) => row.id);
-  const stops = await sql<StopRow[]>`SELECT id, trip_id, position, store_id, types, carts, done, note_enc
+  const stops = await sql<
+    StopRow[]
+  >`SELECT id, trip_id, position, store_id, types, carts, done, note_enc
     FROM trip_stops WHERE trip_id = ANY(${tripIds}::uuid[]) ORDER BY position`;
   const stopsByTrip = new Map<string, StopRow[]>();
   for (const row of rows) {
@@ -445,9 +519,10 @@ export async function listTrips(sql: Sql, encKeys: readonly EncKey[], filter: Tr
   for (const stop of stops) {
     stopsByTrip.get(stop.trip_id)?.push(stop);
   }
-  const dockRows = stops.length === 0
-    ? []
-    : await sql<DockRow[]>`SELECT trip_stop_id, dock, carts FROM trip_stop_docks
+  const dockRows =
+    stops.length === 0
+      ? []
+      : await sql<DockRow[]>`SELECT trip_stop_id, dock, carts FROM trip_stop_docks
         WHERE trip_stop_id = ANY(${stops.map((stop) => stop.id)}::uuid[])`;
 
   return rows.map((row) => {

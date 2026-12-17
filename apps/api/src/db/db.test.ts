@@ -72,7 +72,8 @@ async function createDriverFixture(suffix: string): Promise<DriverFixture> {
 }
 
 async function openTrip(fixture: DriverFixture, kmStart = 1000): Promise<string> {
-  const rows = await sql()`INSERT INTO trips (id, client_id, driver_id, truck_id, trip_date, km_start)
+  const rows =
+    await sql()`INSERT INTO trips (id, client_id, driver_id, truck_id, trip_date, km_start)
     VALUES (${randomUUID()}, ${fixture.clientId}, ${fixture.userId}, ${fixture.truckId}, '2026-01-15', ${kmStart})
     RETURNING id`;
   return first(rows).id;
@@ -137,13 +138,14 @@ describe('migrate (TDD §6, §7)', () => {
   });
 
   it('creates the unique partial index and the four listed indexes', async () => {
-    const rows = await sql()`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public'`;
+    const rows =
+      await sql()`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public'`;
     const byName = new Map(rows.map((row) => [row.indexname, row.indexdef]));
 
     const openTripIndex = byName.get('one_open_trip_per_driver');
     expect(openTripIndex).toBeDefined();
     expect(openTripIndex).toContain('CREATE UNIQUE INDEX');
-    expect(openTripIndex).toContain('WHERE (status = \'open\'::trip_status)');
+    expect(openTripIndex).toContain("WHERE (status = 'open'::trip_status)");
 
     expect(byName.get('trips_driver_date_idx')).toContain('(driver_id, trip_date)');
     expect(byName.get('trip_stops_trip_position_idx')).toContain('(trip_id, "position")');
@@ -156,15 +158,15 @@ describe('column defaults (TDD §7)', () => {
   it('applies trips and stores defaults', async () => {
     const fixture = await createDriverFixture('defaults');
     const tripId = await openTrip(fixture);
-    const trip = first(
-      await sql()`SELECT kind, status, version FROM trips WHERE id = ${tripId}`,
-    );
+    const trip = first(await sql()`SELECT kind, status, version FROM trips WHERE id = ${tripId}`);
     expect(trip.kind).toBe('ruta');
     expect(trip.status).toBe('open');
     expect(trip.version).toBe(1);
 
     const storeId = await createTestStore('defaults');
-    const store = first(await sql()`SELECT has_wifi, active FROM stores WHERE id = ${storeId.storeId}`);
+    const store = first(
+      await sql()`SELECT has_wifi, active FROM stores WHERE id = ${storeId.storeId}`,
+    );
     expect(store.has_wifi).toBe(false);
     expect(store.active).toBe(true);
   });
@@ -275,9 +277,9 @@ describe('trips CHECK constraints (TDD §7)', () => {
   it('rejects km_end on an open trip', async () => {
     const fixture = await createDriverFixture('km-open-end');
     const tripId = await openTrip(fixture, 1000);
-    await expect(
-      sql()`UPDATE trips SET km_end = 1500 WHERE id = ${tripId}`,
-    ).rejects.toMatchObject({ code: '23514' });
+    await expect(sql()`UPDATE trips SET km_end = 1500 WHERE id = ${tripId}`).rejects.toMatchObject({
+      code: '23514',
+    });
   });
 
   it('rejects closing without km_end', async () => {
@@ -295,9 +297,9 @@ describe('closed-trip immutability (TDD §7)', () => {
     const tripId = await openTrip(fixture, 1000);
     await closeTrip(tripId, 2500);
 
-    await expect(
-      sql()`UPDATE trips SET km_end = 2600 WHERE id = ${tripId}`,
-    ).rejects.toThrow(/closed trips are immutable/u);
+    await expect(sql()`UPDATE trips SET km_end = 2600 WHERE id = ${tripId}`).rejects.toThrow(
+      /closed trips are immutable/u,
+    );
 
     const rows = await sql()`SELECT km_end, status FROM trips WHERE id = ${tripId}`;
     expect(first(rows).km_end).toBe(2500);
@@ -325,9 +327,9 @@ describe('closed-trip immutability (TDD §7)', () => {
 
     await closeTrip(tripId, 1300);
 
-    await expect(
-      sql()`UPDATE trip_stops SET done = true WHERE id = ${stopId}`,
-    ).rejects.toThrow(/is closed: its stops are immutable/u);
+    await expect(sql()`UPDATE trip_stops SET done = true WHERE id = ${stopId}`).rejects.toThrow(
+      /is closed: its stops are immutable/u,
+    );
     await expect(sql()`DELETE FROM trip_stops WHERE id = ${stopId}`).rejects.toThrow(
       /is closed: its stops are immutable/u,
     );

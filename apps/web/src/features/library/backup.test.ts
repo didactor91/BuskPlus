@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { backupFileName, buildBackupPayload, buildItemPayload, parseBackupPayload, parseItemPayload } from './backup.js';
+import {
+  backupFileName,
+  buildBackupPayload,
+  buildItemPayload,
+  parseBackupPayload,
+  parseItemPayload,
+} from './backup.js';
 import type { RouteState, RouteTrip } from '../route/route-model.js';
 import { emptyPlanWeek, type PlanWeek } from '../plan/plan-model.js';
 import type { SavedItem } from './library-model.js';
@@ -19,11 +25,22 @@ const planWeek = (): PlanWeek => ({
   day: 2,
   shift: 'M',
   entries: {
-    '2M': [{ name: 'Martes', load: 'T', note: '', kind: 'ruta', stops: [{ storeId: '28', types: ['C'] }] }],
+    '2M': [
+      {
+        name: 'Martes',
+        load: 'T',
+        note: '',
+        kind: 'ruta',
+        stops: [{ storeId: '28', types: ['C'] }],
+      },
+    ],
   },
 });
 
-const route = (trips: readonly RouteTrip[] = [trip()], activeId: string | null = 't1'): RouteState => ({
+const route = (
+  trips: readonly RouteTrip[] = [trip()],
+  activeId: string | null = 't1',
+): RouteState => ({
   trips,
   activeId,
 });
@@ -46,7 +63,12 @@ describe('backup file name (TDD §12, v11 parity)', () => {
 
 describe('buildBackupPayload', () => {
   it('produces the v11 backup envelope: app buskplu, v 1, kind backup', () => {
-    const payload = buildBackupPayload({ route: route(), plan: planWeek(), library: { items: [item()] }, at: 42 });
+    const payload = buildBackupPayload({
+      route: route(),
+      plan: planWeek(),
+      library: { items: [item()] },
+      at: 42,
+    });
     expect(payload).toMatchObject({
       app: 'buskplu',
       v: 1,
@@ -59,7 +81,12 @@ describe('buildBackupPayload', () => {
   });
 
   it('exports trips in the v11 shape (name, stops with id/carros)', () => {
-    const payload = buildBackupPayload({ route: route(), plan: emptyPlanWeek(), library: { items: [] }, at: 0 });
+    const payload = buildBackupPayload({
+      route: route(),
+      plan: emptyPlanWeek(),
+      library: { items: [] },
+      at: 0,
+    });
     expect(payload.state.trips[0]).toEqual({
       id: 't1',
       name: 'Viaje 1',
@@ -87,7 +114,12 @@ describe('buildBackupPayload', () => {
       library: {
         items: [
           item(),
-          item({ id: 'l2', kind: 'plan', name: 'Plan semanal', data: { name: 'Ruta 9', entries: planWeek().entries } }),
+          item({
+            id: 'l2',
+            kind: 'plan',
+            name: 'Plan semanal',
+            data: { name: 'Ruta 9', entries: planWeek().entries },
+          }),
         ],
       },
       at: 0,
@@ -101,7 +133,10 @@ describe('buildBackupPayload', () => {
     });
     expect(payload.lib[1]?.data).toMatchObject({ name: 'Ruta 9' });
     const planData = payload.lib[1]?.data as { t?: Record<string, unknown[]> };
-    expect(planData.t?.['2M']?.[0]).toMatchObject({ name: 'Martes', stops: [{ id: '28', types: ['C'] }] });
+    expect(planData.t?.['2M']?.[0]).toMatchObject({
+      name: 'Martes',
+      stops: [{ id: '28', types: ['C'] }],
+    });
   });
 });
 
@@ -110,7 +145,17 @@ describe('parseBackupPayload', () => {
     const payload = buildBackupPayload({
       route: route(),
       plan: planWeek(),
-      library: { items: [item(), item({ id: 'l2', kind: 'plan', name: 'Plan', data: { name: 'R', entries: planWeek().entries } })] },
+      library: {
+        items: [
+          item(),
+          item({
+            id: 'l2',
+            kind: 'plan',
+            name: 'Plan',
+            data: { name: 'R', entries: planWeek().entries },
+          }),
+        ],
+      },
       at: 7,
     });
     const parsed = parseBackupPayload(JSON.stringify(payload));
@@ -151,7 +196,15 @@ describe('parseBackupPayload', () => {
           day: 2,
           shift: 'M',
           t: {
-            '2M': [{ name: 'Martes M', load: 'T', note: '', kind: 'ruta', stops: [{ id: '28', types: ['C'] }] }],
+            '2M': [
+              {
+                name: 'Martes M',
+                load: 'T',
+                note: '',
+                kind: 'ruta',
+                stops: [{ id: '28', types: ['C'] }],
+              },
+            ],
           },
         },
       },
@@ -161,14 +214,38 @@ describe('parseBackupPayload', () => {
           kind: 'route',
           name: 'Ruta guardada',
           at: 1_700_000_000_000,
-          data: { trips: [{ id: 't9', name: 'Viaje', load: '', note: '', kind: 'carros', stops: [{ id: 'B5', types: ['P'] }] }] },
+          data: {
+            trips: [
+              {
+                id: 't9',
+                name: 'Viaje',
+                load: '',
+                note: '',
+                kind: 'carros',
+                stops: [{ id: 'B5', types: ['P'] }],
+              },
+            ],
+          },
         },
         {
           id: 'lDEF',
           kind: 'plan',
           name: 'Plan guardado',
           at: 1_700_000_100_000,
-          data: { name: 'Plan 9', t: { '1T': [{ name: 'Lun T', load: '', note: '', kind: 'ruta', stops: [{ id: '02', types: ['S'] }] }] } },
+          data: {
+            name: 'Plan 9',
+            t: {
+              '1T': [
+                {
+                  name: 'Lun T',
+                  load: '',
+                  note: '',
+                  kind: 'ruta',
+                  stops: [{ id: '02', types: ['S'] }],
+                },
+              ],
+            },
+          },
         },
       ],
     };
@@ -189,9 +266,22 @@ describe('parseBackupPayload', () => {
     expect(parsed?.plan.name).toBe('Ruta 9');
     expect(parsed?.plan.day).toBe(2);
     expect(parsed?.plan.entries['2M']?.[0]?.stops[0]?.storeId).toBe('28');
-    expect(parsed?.library.items[0]).toMatchObject({ id: 'lABC', kind: 'route', name: 'Ruta guardada' });
+    expect(parsed?.library.items[0]).toMatchObject({
+      id: 'lABC',
+      kind: 'route',
+      name: 'Ruta guardada',
+    });
     expect(parsed?.library.items[0]?.data).toEqual({
-      trips: [{ id: 't9', label: 'Viaje', kind: 'carros', kmStart: null, kmEnd: null, stops: [{ storeId: 'B5', types: ['P'], carts: 0, done: false }] }],
+      trips: [
+        {
+          id: 't9',
+          label: 'Viaje',
+          kind: 'carros',
+          kmStart: null,
+          kmEnd: null,
+          stops: [{ storeId: 'B5', types: ['P'], carts: 0, done: false }],
+        },
+      ],
     });
     expect(parsed?.library.items[1]?.data).toMatchObject({ name: 'Plan 9' });
   });
@@ -202,11 +292,18 @@ describe('parseBackupPayload', () => {
     expect(parseBackupPayload('{"app":"otro"}')).toBeNull();
     expect(parseBackupPayload('{"app":"buskplu","v":2,"kind":"backup"}')).toBeNull();
     expect(parseBackupPayload('{"app":"buskplu","v":1,"kind":"route"}')).toBeNull();
-    expect(parseBackupPayload('{"app":"buskplu","v":1,"kind":"backup","state":{"trips":42}}')).toBeNull();
+    expect(
+      parseBackupPayload('{"app":"buskplu","v":1,"kind":"backup","state":{"trips":42}}'),
+    ).toBeNull();
   });
 
   it('drops active ids that do not match any trip', () => {
-    const payload = buildBackupPayload({ route: route(), plan: emptyPlanWeek(), library: { items: [] }, at: 0 });
+    const payload = buildBackupPayload({
+      route: route(),
+      plan: emptyPlanWeek(),
+      library: { items: [] },
+      at: 0,
+    });
     const mutated = { ...payload, state: { ...payload.state, active: 'desconocido' } };
     const parsed = parseBackupPayload(JSON.stringify(mutated));
     expect(parsed?.route.activeId).toBeNull();
@@ -228,7 +325,10 @@ describe('item payloads (single guardada export/import)', () => {
       kind: 'plan',
       name: 'Plan viejo',
       at: 1,
-      data: { name: 'Plan 9', t: { '6T': [{ name: 'Sáb', load: '', note: '', kind: 'ruta', stops: [] }] } },
+      data: {
+        name: 'Plan 9',
+        t: { '6T': [{ name: 'Sáb', load: '', note: '', kind: 'ruta', stops: [] }] },
+      },
     };
     const parsed = parseItemPayload(JSON.stringify(v11));
     expect(parsed?.item).toMatchObject({ kind: 'plan', name: 'Plan viejo' });

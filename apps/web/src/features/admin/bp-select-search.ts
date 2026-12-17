@@ -50,7 +50,10 @@ bp-select-search .bp-select-none { padding: 8px 12px; font-size: 0.875rem; color
 `;
 
 const normalize = (text: string): string =>
-  text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 
 let instanceCount = 0;
 
@@ -208,7 +211,9 @@ export class BpSelectSearch extends BaseElement {
     if (current < 0) {
       return step === 1 ? Math.min(...matchIndices) : Math.max(...matchIndices);
     }
-    const candidates = matchIndices.filter((index) => (step === 1 ? index > current : index < current));
+    const candidates = matchIndices.filter((index) =>
+      step === 1 ? index > current : index < current,
+    );
     if (candidates.length === 0) return current;
     return step === 1 ? Math.min(...candidates) : Math.max(...candidates);
   }
@@ -231,11 +236,13 @@ export class BpSelectSearch extends BaseElement {
     const input = this.querySelector<HTMLInputElement>('input[role="combobox"]');
     if (input) input.value = option.label;
     this.#close();
-    this.dispatchEvent(new CustomEvent<BpSelectSearchChangeDetail>('change', {
-      detail: { value: option.value, label: option.label },
-      bubbles: true,
-      composed: true,
-    }));
+    this.dispatchEvent(
+      new CustomEvent<BpSelectSearchChangeDetail>('change', {
+        detail: { value: option.value, label: option.label },
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   override render(): void {
@@ -273,7 +280,10 @@ export class BpSelectSearch extends BaseElement {
       item.id = `${this.#listboxId}-option-${optionIndex}`;
       item.textContent = option.label;
       const isActive = this.#options.indexOf(option) === this.#activeIndex;
-      item.setAttribute('aria-selected', isActive || option.value === this.#value ? 'true' : 'false');
+      item.setAttribute(
+        'aria-selected',
+        isActive || option.value === this.#value ? 'true' : 'false',
+      );
       if (isActive) activeId = item.id;
       // mousedown prevents the input blur so the click still selects.
       this.listen(item, 'mousedown', (event) => event.preventDefault());

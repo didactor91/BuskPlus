@@ -232,26 +232,51 @@ describe('rotateBatch (pure, DB access stays outside)', () => {
     expect(Buffer.from(rotated[0]!.values['email']!).readUInt8(1)).toBe(2);
     expect(Buffer.from(rotated[0]!.values['phone']!).readUInt8(1)).toBe(2);
     expect(Buffer.from(rotated[1]!.values['email']!).readUInt8(1)).toBe(2);
-    expect(decryptField({ table: 'users', column: 'email', id: 'a' }, rotated[0]!.values['email']!, keys).toString('utf8')).toBe('a@x.com');
-    expect(decryptField({ table: 'users', column: 'phone', id: 'a' }, rotated[0]!.values['phone']!, keys).toString('utf8')).toBe('600111222');
-    expect(decryptField({ table: 'users', column: 'email', id: 'b' }, rotated[1]!.values['email']!, keys).toString('utf8')).toBe('b@x.com');
+    expect(
+      decryptField(
+        { table: 'users', column: 'email', id: 'a' },
+        rotated[0]!.values['email']!,
+        keys,
+      ).toString('utf8'),
+    ).toBe('a@x.com');
+    expect(
+      decryptField(
+        { table: 'users', column: 'phone', id: 'a' },
+        rotated[0]!.values['phone']!,
+        keys,
+      ).toString('utf8'),
+    ).toBe('600111222');
+    expect(
+      decryptField(
+        { table: 'users', column: 'email', id: 'b' },
+        rotated[1]!.values['email']!,
+        keys,
+      ).toString('utf8'),
+    ).toBe('b@x.com');
   });
 
   it('is idempotent: a replay returns identical values and empty columns stay null', () => {
     const email = encryptField({ table: 'users', column: 'email', id: 'a' }, 'a@x.com', oldOnly);
-    const first = rotateBatch('users', [row('a', { email, phone: null })], ['email', 'phone'], keys);
+    const first = rotateBatch(
+      'users',
+      [row('a', { email, phone: null })],
+      ['email', 'phone'],
+      keys,
+    );
 
     const second = rotateBatch('users', first, ['email', 'phone'], keys);
 
     expect(second[0]!.values['phone']).toBeNull();
     expect(Buffer.from(second[0]!.values['email']!).equals(Buffer.from(email))).toBe(false);
-    expect(Buffer.from(second[0]!.values['email']!).equals(Buffer.from(first[0]!.values['email']!))).toBe(
-      true,
-    );
+    expect(
+      Buffer.from(second[0]!.values['email']!).equals(Buffer.from(first[0]!.values['email']!)),
+    ).toBe(true);
   });
 
   it('aborts on a tampered value and does not fabricate output for that row', () => {
-    const tampered = Buffer.from(encryptField({ table: 'users', column: 'email', id: 'a' }, 'a@x.com', oldOnly));
+    const tampered = Buffer.from(
+      encryptField({ table: 'users', column: 'email', id: 'a' }, 'a@x.com', oldOnly),
+    );
     tampered[tampered.byteLength - 1] ^= 0xff;
 
     expect(() => rotateBatch('users', [row('a', { email: tampered })], ['email'], keys)).toThrow(

@@ -11,7 +11,11 @@ import { z } from 'zod';
 
 import { writeAudit } from '../auth';
 import { authGuard, requireUser, roleGuard } from '../auth';
-import { createRateLimiter, rateLimitPreHandler, type RateLimiterOptions } from '../auth/rate-limit';
+import {
+  createRateLimiter,
+  rateLimitPreHandler,
+  type RateLimiterOptions,
+} from '../auth/rate-limit';
 import { AppError } from '../core/errors';
 
 import { parseBody } from '../trips/contracts';
@@ -31,15 +35,26 @@ export interface PlansRoutesOptions {
 }
 
 function notFound(): AppError {
-  return new AppError({ code: 'NOT_FOUND', status: 404, title: 'Not Found', detail: 'Plan template not found' });
+  return new AppError({
+    code: 'NOT_FOUND',
+    status: 404,
+    title: 'Not Found',
+    detail: 'Plan template not found',
+  });
 }
 
 /** Client ids of the user (admin passes `null` = unrestricted). */
-async function clientScope(sql: Sql, userId: string, role: string): Promise<readonly string[] | null> {
+async function clientScope(
+  sql: Sql,
+  userId: string,
+  role: string,
+): Promise<readonly string[] | null> {
   if (role === 'admin') {
     return null;
   }
-  const rows = await sql<{ client_id: string }[]>`SELECT client_id FROM user_clients WHERE user_id = ${userId} ORDER BY client_id`;
+  const rows = await sql<
+    { client_id: string }[]
+  >`SELECT client_id FROM user_clients WHERE user_id = ${userId} ORDER BY client_id`;
   return rows.map((row) => row.client_id);
 }
 
@@ -49,32 +64,45 @@ export function registerPlans(app: FastifyInstance, options: PlansRoutesOptions)
   const plannerRole = roleGuard('admin', 'employee');
   const writeRate = rateLimitPreHandler(createRateLimiter(options.writeRate ?? WRITE_RATE_DEFAULT));
 
-  app.get('/api/v1/plan-templates', { preHandler: [authenticated, plannerRole] }, async (request) => {
-    const user = requireUser(request);
-    return listTemplates(sql, await clientScope(sql, user.id, user.role));
-  });
+  app.get(
+    '/api/v1/plan-templates',
+    { preHandler: [authenticated, plannerRole] },
+    async (request) => {
+      const user = requireUser(request);
+      return listTemplates(sql, await clientScope(sql, user.id, user.role));
+    },
+  );
 
-  app.post('/api/v1/plan-templates', { preHandler: [authenticated, plannerRole, writeRate] }, async (request, reply) => {
-    const user = requireUser(request);
-    const input = parseBody(createTemplateInputSchema, request.body);
+  app.post(
+    '/api/v1/plan-templates',
+    { preHandler: [authenticated, plannerRole, writeRate] },
+    async (request, reply) => {
+      const user = requireUser(request);
+      const input = parseBody(createTemplateInputSchema, request.body);
 
-    if (user.role !== 'admin') {
-      const members = await clientScope(sql, user.id, user.role);
-      if (members === null || !members.includes(input.clientId)) {
-        throw new AppError({ code: 'FORBIDDEN', status: 403, title: 'Forbidden', detail: 'You do not belong to this client' });
+      if (user.role !== 'admin') {
+        const members = await clientScope(sql, user.id, user.role);
+        if (members === null || !members.includes(input.clientId)) {
+          throw new AppError({
+            code: 'FORBIDDEN',
+            status: 403,
+            title: 'Forbidden',
+            detail: 'You do not belong to this client',
+          });
+        }
       }
-    }
 
-    const created = await createTemplate(sql, input);
-    await writeAudit(sql, {
-      actorId: user.id,
-      action: 'plan_template.created',
-      entity: 'plan_template',
-      entityId: created.id,
-      diff: { client_id: created.clientId, trips: created.trips.length },
-    });
-    return reply.status(201).send(created);
-  });
+      const created = await createTemplate(sql, input);
+      await writeAudit(sql, {
+        actorId: user.id,
+        action: 'plan_template.created',
+        entity: 'plan_template',
+        entityId: created.id,
+        diff: { client_id: created.clientId, trips: created.trips.length },
+      });
+      return reply.status(201).send(created);
+    },
+  );
 
   app.patch<{ Params: { id: string } }>(
     '/api/v1/plan-templates/:id',
@@ -92,7 +120,10 @@ export function registerPlans(app: FastifyInstance, options: PlansRoutesOptions)
       if (existing === null) {
         throw notFound();
       }
-      if (user.role !== 'admin' && !(await clientScope(sql, user.id, user.role))?.includes(existing.clientId)) {
+      if (
+        user.role !== 'admin' &&
+        !(await clientScope(sql, user.id, user.role))?.includes(existing.clientId)
+      ) {
         throw notFound();
       }
 

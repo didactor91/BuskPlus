@@ -47,8 +47,14 @@ describe('createStore', () => {
     const store = createStore<AppState>({ count: 0, label: '' });
     const counts: number[] = [];
     const labels: string[] = [];
-    store.select((state) => state.count, (value) => counts.push(value));
-    store.select((state) => state.label, (value) => labels.push(value));
+    store.select(
+      (state) => state.count,
+      (value) => counts.push(value),
+    );
+    store.select(
+      (state) => state.label,
+      (value) => labels.push(value),
+    );
     store.set({ count: 4 });
     expect(counts).toEqual([4]);
     expect(labels).toEqual([]);

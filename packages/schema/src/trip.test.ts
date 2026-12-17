@@ -94,13 +94,20 @@ describe('tripSchema', () => {
   });
 
   it('rejects a closed trip without km_end or closed_at', () => {
-    expect(tripSchema.safeParse({ ...validOpenTrip, status: 'closed', kmEnd: 120150 }).success).toBe(false);
-    expect(tripSchema.safeParse({ ...validOpenTrip, status: 'closed', closedAt: '2026-12-16T18:30:00Z' }).success).toBe(false);
+    expect(
+      tripSchema.safeParse({ ...validOpenTrip, status: 'closed', kmEnd: 120150 }).success,
+    ).toBe(false);
+    expect(
+      tripSchema.safeParse({ ...validOpenTrip, status: 'closed', closedAt: '2026-12-16T18:30:00Z' })
+        .success,
+    ).toBe(false);
   });
 
   it('rejects an open trip that already carries km_end or closed_at', () => {
     expect(tripSchema.safeParse({ ...validOpenTrip, kmEnd: 120150 }).success).toBe(false);
-    expect(tripSchema.safeParse({ ...validOpenTrip, closedAt: '2026-12-16T18:30:00Z' }).success).toBe(false);
+    expect(
+      tripSchema.safeParse({ ...validOpenTrip, closedAt: '2026-12-16T18:30:00Z' }).success,
+    ).toBe(false);
   });
 
   it('rejects km_end below km_start (TDD §7 CHECK)', () => {
@@ -135,7 +142,9 @@ describe('tripSchema', () => {
   it('requires ISO dates and UTC timestamps', () => {
     expect(tripSchema.safeParse({ ...validOpenTrip, tripDate: '16-12-2026' }).success).toBe(false);
     expect(tripSchema.safeParse({ ...validOpenTrip, openedAt: '2026-12-16' }).success).toBe(false);
-    expect(tripSchema.safeParse({ ...validOpenTrip, openedAt: '2026-12-16T08:00:00' }).success).toBe(false);
+    expect(
+      tripSchema.safeParse({ ...validOpenTrip, openedAt: '2026-12-16T08:00:00' }).success,
+    ).toBe(false);
   });
 
   it('requires the explicit nulls of nullable columns', () => {
@@ -151,9 +160,15 @@ describe('tripSchema', () => {
       { ...stop1, id: UUID.stop3, position: 2, storeId: UUID.store3 },
     ];
     expect(tripSchema.safeParse({ ...validOpenTrip, stops: threeStops }).success).toBe(true);
-    expect(tripSchema.safeParse({ ...validOpenTrip, stops: [{ ...stop1, position: 1 }] }).success).toBe(false);
-    expect(tripSchema.safeParse({ ...validOpenTrip, stops: [stop1, { ...stop2, position: 0 }] }).success).toBe(false);
-    expect(tripSchema.safeParse({ ...validOpenTrip, stops: [stop1, { ...stop2, position: 2 }] }).success).toBe(false);
+    expect(
+      tripSchema.safeParse({ ...validOpenTrip, stops: [{ ...stop1, position: 1 }] }).success,
+    ).toBe(false);
+    expect(
+      tripSchema.safeParse({ ...validOpenTrip, stops: [stop1, { ...stop2, position: 0 }] }).success,
+    ).toBe(false);
+    expect(
+      tripSchema.safeParse({ ...validOpenTrip, stops: [stop1, { ...stop2, position: 2 }] }).success,
+    ).toBe(false);
   });
 });
 

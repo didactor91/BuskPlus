@@ -54,8 +54,11 @@ export class BpTypePicker extends BaseElement {
     return TAG;
   }
 
-
-  protected override onAttribute(name: string, _oldValue: string | null, newValue: string | null): void {
+  protected override onAttribute(
+    name: string,
+    _oldValue: string | null,
+    newValue: string | null,
+  ): void {
     if (name !== 'value') return;
     this.#value = newValue === null ? [] : this.#parse(newValue);
   }
@@ -114,7 +117,9 @@ export class BpTypePicker extends BaseElement {
     const wanted = new Set<LoadType>(this.#value);
     if (wanted.has(type)) wanted.delete(type);
     else wanted.add(type);
-    this.#value = OPTIONS.filter((option) => wanted.has(option.value)).map((option) => option.value);
+    this.#value = OPTIONS.filter((option) => wanted.has(option.value)).map(
+      (option) => option.value,
+    );
     this.dispatchEvent(
       new CustomEvent<BpTypePickerChangeDetail>('change', {
         detail: { value: this.#value },
@@ -128,7 +133,10 @@ export class BpTypePicker extends BaseElement {
   override render(): void {
     for (const button of this.querySelectorAll<HTMLButtonElement>('button.type')) {
       const type = button.dataset.value as LoadType | undefined;
-      button.setAttribute('aria-pressed', type !== undefined && this.#value.includes(type) ? 'true' : 'false');
+      button.setAttribute(
+        'aria-pressed',
+        type !== undefined && this.#value.includes(type) ? 'true' : 'false',
+      );
     }
   }
 

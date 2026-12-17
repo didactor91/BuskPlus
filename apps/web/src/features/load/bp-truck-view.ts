@@ -30,8 +30,7 @@ const CABIN_HEIGHT = 46;
 const VIEW_WIDTH = PADDING * 2 + COLUMN_WIDTH * 3 + COLUMN_GAP * 2;
 
 /** Creates an SVG element of the SVG namespace. */
-const svgEl = (name: string): SVGElement =>
-  document.createElementNS(SVG_NS, name) as SVGElement;
+const svgEl = (name: string): SVGElement => document.createElementNS(SVG_NS, name) as SVGElement;
 
 /** Creates an SVG text node anchored at (x, y) with a class. */
 const svgText = (x: number, y: number, text: string, className: string): SVGTextElement => {
@@ -60,7 +59,6 @@ export class BpTruckView extends BaseElement {
   get columns(): Cart[][] | null {
     return this.#columns;
   }
-
 
   override render(): void {
     if (!this.querySelector(':scope > style')) {
@@ -119,7 +117,12 @@ export class BpTruckView extends BaseElement {
         const centerX = x + COLUMN_WIDTH / 2;
         svg.append(
           rect,
-          svgText(centerX, y + 18, `${cart.blocked ? '⚠ ' : ''}${storeLabel(cart.storeId)}`, 'cart-label'),
+          svgText(
+            centerX,
+            y + 18,
+            `${cart.blocked ? '⚠ ' : ''}${storeLabel(cart.storeId)}`,
+            'cart-label',
+          ),
           svgText(centerX, y + 34, cart.dock, 'cart-dock'),
         );
       });

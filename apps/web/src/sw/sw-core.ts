@@ -172,7 +172,10 @@ export function outdatedCacheNames(all: readonly string[], keep: readonly string
 
 /** Deletes old-version caches on activate; returns the names removed. */
 export async function purgeOutdatedCaches(
-  cachesLike: CachesLike & { keys: () => Promise<string[]>; delete: (name: string) => Promise<boolean> },
+  cachesLike: CachesLike & {
+    keys: () => Promise<string[]>;
+    delete: (name: string) => Promise<boolean>;
+  },
   keep: readonly string[],
 ): Promise<string[]> {
   const names = await cachesLike.keys();

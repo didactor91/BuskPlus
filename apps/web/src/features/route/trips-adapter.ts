@@ -23,7 +23,9 @@ export function parseRouteTrip(value: unknown): RouteTrip | null {
 }
 
 /** localStorage adapter; keyed, JSON snapshot per save (v11 parity, TDD §12). */
-export function localStorageRouteAdapter(key: string = ROUTE_STORAGE_KEY): PersistenceAdapter<RouteState> {
+export function localStorageRouteAdapter(
+  key: string = ROUTE_STORAGE_KEY,
+): PersistenceAdapter<RouteState> {
   const storage = (): Storage | null => {
     try {
       return globalThis.localStorage;

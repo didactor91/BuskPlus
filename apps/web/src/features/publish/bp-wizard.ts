@@ -56,7 +56,11 @@ export class BpWizard extends BaseElement {
     this.append(style);
   }
 
-  protected override onAttribute(name: string, _oldValue: string | null, newValue: string | null): void {
+  protected override onAttribute(
+    name: string,
+    _oldValue: string | null,
+    newValue: string | null,
+  ): void {
     if (name === 'steps') {
       this.#steps = this.#parseSteps(newValue);
       if (this.#index >= this.#steps.length) this.#index = Math.max(0, this.#steps.length - 1);

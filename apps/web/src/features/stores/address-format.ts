@@ -12,8 +12,14 @@ const WORD_START = /(^|[\s\-/.'\u2019\u00B4(])(\p{L})/gu;
 export function titleCase(text: string, spaced = false): string {
   let out = text.toLowerCase().replace(/\s+/g, ' ').trim();
   if (spaced) out = out.replace(/\s+([,.;])/g, '$1').replace(/([,.;])(?=\S)/g, '$1 ');
-  out = out.replace(WORD_START, (_match, prefix: string, letter: string): string => prefix + letter.toUpperCase());
-  out = out.replace(ROMAN, (_match, prefix: string, numeral: string): string => prefix + numeral.toUpperCase());
+  out = out.replace(
+    WORD_START,
+    (_match, prefix: string, letter: string): string => prefix + letter.toUpperCase(),
+  );
+  out = out.replace(
+    ROMAN,
+    (_match, prefix: string, numeral: string): string => prefix + numeral.toUpperCase(),
+  );
   out = out.replace(CONNECTORS, (match: string): string => match.toLowerCase());
   return out;
 }
@@ -25,13 +31,19 @@ export interface AddressParts {
 
 /** Splits the raw multi-line address into street and "City · Province". */
 export function splitAddress(raw: string): AddressParts {
-  const lines = raw.split(/\r\n|\n|\r/).map((line) => line.trim()).filter(Boolean);
+  const lines = raw
+    .split(/\r\n|\n|\r/)
+    .map((line) => line.trim())
+    .filter(Boolean);
   const province = (lines.pop() ?? '').replace(/\s*espa[ñn]a$/i, '');
   const cityLine = lines.pop() ?? '';
   const postal = cityLine.match(/^(\d+)\s*(.*)$/);
-  const cityPart = postal ? postal[2] ?? '' : cityLine;
-  const city = titleCase(cityPart) +
-    (province.trim() && normalize(province) !== normalize(cityPart) ? ' · ' + titleCase(province) : '');
+  const cityPart = postal ? (postal[2] ?? '') : cityLine;
+  const city =
+    titleCase(cityPart) +
+    (province.trim() && normalize(province) !== normalize(cityPart)
+      ? ' · ' + titleCase(province)
+      : '');
   return { street: titleCase(lines.join(', '), true), city };
 }
 

@@ -50,7 +50,9 @@ describe('parseTrip (spec §3)', () => {
   it('inside a group, types are separated by + and deduplicated', () => {
     expect(parseTrip('12 (S+V)', ['12']).stops).toEqual([{ id: '12', types: ['S', 'V'] }]);
     expect(parseTrip('12 (V + S + V)', ['12']).stops).toEqual([{ id: '12', types: ['V', 'S'] }]);
-    expect(parseTrip('12 (T+F)', ['12']).stops).toEqual([{ id: '12', types: ['S', 'V', 'C', 'P'] }]);
+    expect(parseTrip('12 (T+F)', ['12']).stops).toEqual([
+      { id: '12', types: ['S', 'V', 'C', 'P'] },
+    ]);
   });
 
   it('RC marks the next ID as recogida', () => {

@@ -38,5 +38,9 @@ export const syncMutationCreate = (): SyncMutation => ({
   id: UUID,
   tripId: UUID,
   type: 'trip.create',
-  payload: { truckId: '0195c8e2-7f6a-7c0e-9a1b-2c3d4e5f6a7c', tripDate: '2026-01-02', kmStart: 120 },
+  payload: {
+    truckId: '0195c8e2-7f6a-7c0e-9a1b-2c3d4e5f6a7c',
+    tripDate: '2026-01-02',
+    kmStart: 120,
+  },
 });

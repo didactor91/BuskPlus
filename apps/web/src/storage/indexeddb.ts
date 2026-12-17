@@ -86,7 +86,11 @@ const withStore = async <T>(
   }
 };
 
-const putSnapshot = async (store: BuskpluObjectStore, key: string, value: unknown): Promise<void> => {
+const putSnapshot = async (
+  store: BuskpluObjectStore,
+  key: string,
+  value: unknown,
+): Promise<void> => {
   await withStore(store, 'readwrite', (objectStore) => objectStore.put(value, key));
 };
 

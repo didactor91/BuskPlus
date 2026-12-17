@@ -3,20 +3,10 @@
     "collect": {
       "staticDistDir": "apps/web/dist",
       "isSinglePageApplication": true,
-      "url": [
-        "/",
-        "/ruta",
-        "/plan",
-        "/guardadas",
-        "/carga"
-      ],
+      "url": ["/", "/ruta", "/plan", "/guardadas", "/carga"],
       "numberOfRuns": 3,
       "settings": {
-        "onlyCategories": [
-          "performance",
-          "accessibility",
-          "best-practices"
-        ]
+        "onlyCategories": ["performance", "accessibility", "best-practices"]
       }
     },
     "assert": {

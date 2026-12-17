@@ -106,9 +106,7 @@ export { tripSchema, tripStopSchema };
 
 /** Human one-line summary of validation issues, like the auth module. */
 function formatIssues(issues: readonly z.core.$ZodIssue[]): string {
-  return issues
-    .map((issue) => `${issue.path.map(String).join('.')}: ${issue.message}`)
-    .join('; ');
+  return issues.map((issue) => `${issue.path.map(String).join('.')}: ${issue.message}`).join('; ');
 }
 
 /** Validates a request body, answering 400 `VALIDATION_ERROR` with every issue. */

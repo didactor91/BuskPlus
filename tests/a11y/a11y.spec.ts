@@ -29,14 +29,19 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as con
 const SERIOUS_IMPACTS: ReadonlySet<string> = new Set(['serious', 'critical']);
 
 for (const route of ROUTES) {
-  test(`axe: sin violaciones serias o críticas en ${route.name} (${route.path})`, async ({ page }) => {
+  test(`axe: sin violaciones serias o críticas en ${route.name} (${route.path})`, async ({
+    page,
+  }) => {
     await page.goto(route.path, { waitUntil: 'load' });
 
     // The shell mounts the lazy view into main .bp-outlet asynchronously.
     await expect
-      .poll(() => page.evaluate(() => document.querySelector('main .bp-outlet')?.children.length ?? 0), {
-        timeout: 10_000,
-      })
+      .poll(
+        () => page.evaluate(() => document.querySelector('main .bp-outlet')?.children.length ?? 0),
+        {
+          timeout: 10_000,
+        },
+      )
       .toBeGreaterThan(0);
     await page.waitForTimeout(300);
 
@@ -46,7 +51,9 @@ for (const route of ROUTES) {
       (violation) => violation.impact !== null && SERIOUS_IMPACTS.has(violation.impact),
     );
     const summary = serious
-      .map((violation) => `${violation.id} (${violation.impact}): ${violation.nodes.length} nodo(s)`)
+      .map(
+        (violation) => `${violation.id} (${violation.impact}): ${violation.nodes.length} nodo(s)`,
+      )
       .join('; ');
 
     expect(serious, `Ruta ${route.path}: ${summary}`).toEqual([]);

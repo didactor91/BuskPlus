@@ -95,7 +95,9 @@ describe('bp-type-picker', () => {
   it('never relies on color alone: pressed state is an attribute', async () => {
     const picker = makePicker('P');
     await settled();
-    const pressed = options(picker).filter((button) => button.getAttribute('aria-pressed') === 'true');
+    const pressed = options(picker).filter(
+      (button) => button.getAttribute('aria-pressed') === 'true',
+    );
     expect(pressed.map((button) => button.textContent)).toEqual(['P']);
   });
 

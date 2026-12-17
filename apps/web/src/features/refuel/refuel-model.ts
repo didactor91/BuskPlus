@@ -43,8 +43,7 @@ export interface RefuelCreated {
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_LITERS = 99999.99;
 
-const isInt = (value: number | null): value is number =>
-  value !== null && Number.isInteger(value);
+const isInt = (value: number | null): value is number => value !== null && Number.isInteger(value);
 
 export function validateRefuel(values: RefuelFormValues): RefuelFieldErrors {
   const errors: { refuelDate?: string; truckId?: string; km?: string; liters?: string } = {};

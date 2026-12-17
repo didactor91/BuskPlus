@@ -10,4 +10,8 @@ import type { LibraryState } from './library-model.js';
 import { parseLibraryState } from './library-model.js';
 
 export const indexedDbLibraryAdapter = (): PersistenceAdapter<LibraryState> =>
-  indexedDbAdapter<LibraryState>({ store: 'settings', key: 'library', validate: parseLibraryState });
+  indexedDbAdapter<LibraryState>({
+    store: 'settings',
+    key: 'library',
+    validate: parseLibraryState,
+  });

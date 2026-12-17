@@ -56,12 +56,14 @@ describe('planTemplateSchema', () => {
   it('accepts weekdays 1 to 6 (Monday to Saturday, FR-D3)', () => {
     for (const weekday of [1, 6]) {
       expect(
-        planTemplateSchema.safeParse({ ...validTemplate, trips: [{ ...validPlanTrip, weekday }] }).success,
+        planTemplateSchema.safeParse({ ...validTemplate, trips: [{ ...validPlanTrip, weekday }] })
+          .success,
       ).toBe(true);
     }
     for (const weekday of [0, 7, 1.5]) {
       expect(
-        planTemplateSchema.safeParse({ ...validTemplate, trips: [{ ...validPlanTrip, weekday }] }).success,
+        planTemplateSchema.safeParse({ ...validTemplate, trips: [{ ...validPlanTrip, weekday }] })
+          .success,
       ).toBe(false);
     }
   });
@@ -69,13 +71,23 @@ describe('planTemplateSchema', () => {
   it('requires the shift of each scheduled trip', () => {
     const withoutShift: Record<string, unknown> = { ...validPlanTrip };
     delete withoutShift.shift;
-    expect(planTemplateSchema.safeParse({ ...validTemplate, trips: [withoutShift] }).success).toBe(false);
-    expect(planTemplateSchema.safeParse({ ...validTemplate, trips: [{ ...validPlanTrip, shift: 'X' }] }).success).toBe(false);
-    expect(planTemplateSchema.safeParse({ ...validTemplate, trips: [{ ...validPlanTrip, shift: 'T' }] }).success).toBe(true);
+    expect(planTemplateSchema.safeParse({ ...validTemplate, trips: [withoutShift] }).success).toBe(
+      false,
+    );
+    expect(
+      planTemplateSchema.safeParse({ ...validTemplate, trips: [{ ...validPlanTrip, shift: 'X' }] })
+        .success,
+    ).toBe(false);
+    expect(
+      planTemplateSchema.safeParse({ ...validTemplate, trips: [{ ...validPlanTrip, shift: 'T' }] })
+        .success,
+    ).toBe(true);
   });
 
   it('accepts an assigned truck or explicit null', () => {
-    expect(planTemplateSchema.safeParse({ ...validTemplate, truckId: UUID.truck }).success).toBe(true);
+    expect(planTemplateSchema.safeParse({ ...validTemplate, truckId: UUID.truck }).success).toBe(
+      true,
+    );
     expect(planTemplateSchema.safeParse({ ...validTemplate, truckId: 'x' }).success).toBe(false);
   });
 

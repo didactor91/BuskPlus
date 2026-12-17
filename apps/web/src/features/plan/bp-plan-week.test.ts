@@ -9,7 +9,13 @@ const week = (over: Partial<PlanWeek> = {}): PlanWeek => ({
   shift: 'M',
   entries: {
     '2M': [
-      { name: 'Carga matinal', load: 'T', note: '', kind: 'ruta', stops: [{ storeId: '02', types: ['S'] }] },
+      {
+        name: 'Carga matinal',
+        load: 'T',
+        note: '',
+        kind: 'ruta',
+        stops: [{ storeId: '02', types: ['S'] }],
+      },
       { name: 'Carga matinal 2', load: '', note: '', kind: 'neveras', stops: [] },
     ],
     '4T': [{ name: 'Jueves tarde', load: '', note: '', kind: 'ruta', stops: [] }],
@@ -37,7 +43,12 @@ describe('bp-plan-week', () => {
     const el = await makeWeek(week());
     const days = [...el.querySelectorAll<HTMLButtonElement>('[data-day]')];
     expect(days.map((b) => b.textContent)).toEqual([
-      'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado',
+      'Lunes',
+      'Martes',
+      'Miércoles',
+      'Jueves',
+      'Viernes',
+      'Sábado',
     ]);
     for (const b of days) expect(b.type).toBe('button');
     const shifts = [...el.querySelectorAll<HTMLButtonElement>('[data-shift]')];
@@ -49,7 +60,9 @@ describe('bp-plan-week', () => {
     expect(pressedLabels(el)).toEqual(['2']);
     const shift = el.querySelector<HTMLButtonElement>('[data-shift="T"]');
     expect(shift?.getAttribute('aria-pressed')).toBe('true');
-    expect(el.querySelector<HTMLButtonElement>('[data-shift="M"]')?.getAttribute('aria-pressed')).toBe('false');
+    expect(
+      el.querySelector<HTMLButtonElement>('[data-shift="M"]')?.getAttribute('aria-pressed'),
+    ).toBe('false');
   });
 
   it('lists the planned trips of the selected day/shift with their position', async () => {

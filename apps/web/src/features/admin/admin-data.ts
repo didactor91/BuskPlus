@@ -78,12 +78,7 @@ export type AdminRefuelRow = {
 // index-signature row type without casts.
 
 export type AdminRow =
-  | AdminClientRow
-  | AdminTruckRow
-  | AdminUserRow
-  | AdminStoreRow
-  | AdminFacilityRow
-  | AdminRefuelRow;
+  AdminClientRow | AdminTruckRow | AdminUserRow | AdminStoreRow | AdminFacilityRow | AdminRefuelRow;
 
 export interface AdminPage<T> {
   readonly items: readonly T[];

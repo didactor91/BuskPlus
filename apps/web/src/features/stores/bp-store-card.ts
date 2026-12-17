@@ -80,7 +80,8 @@ const toStaticStore = (value: unknown): StaticStore | null => {
   };
 };
 
-const displayName = (name: string): string => titleCase(name.replace(/^plusfr[eé]sc:\s*/i, ''), true);
+const displayName = (name: string): string =>
+  titleCase(name.replace(/^plusfr[eé]sc:\s*/i, ''), true);
 
 export class BpStoreCard extends BaseElement {
   // `is-apple-platform` is intentionally NOT an observed attribute:

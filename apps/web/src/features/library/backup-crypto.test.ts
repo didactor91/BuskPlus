@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  PBKDF2_ITERATIONS,
-  decryptJson,
-  encryptJson,
-  isEncryptedBackup,
-} from './backup-crypto.js';
+import { PBKDF2_ITERATIONS, decryptJson, encryptJson, isEncryptedBackup } from './backup-crypto.js';
 
 describe('backup encryption (TDD §9 client export)', () => {
   it('uses PBKDF2-SHA256 with at least 600 000 iterations and AES-GCM', () => {

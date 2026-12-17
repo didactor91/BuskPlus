@@ -65,16 +65,36 @@ beforeAll(async () => {
   storeA2 = await seedStore(h.sql, clientA, { shopCode: '44', name: 'Store A2' });
   storeB1 = await seedStore(h.sql, clientB, { shopCode: '77', name: 'Store B1' });
 
-  driverA = await seedUser(h.sql, h.config, { email: 'driver-a@example.com', password: 'pw-a', role: 'driver', name: 'Driver A' });
+  driverA = await seedUser(h.sql, h.config, {
+    email: 'driver-a@example.com',
+    password: 'pw-a',
+    role: 'driver',
+    name: 'Driver A',
+  });
   await linkUserClient(h.sql, driverA, clientA);
   await setUserDefaultClient(h.sql, driverA, clientA);
 
-  driverB = await seedUser(h.sql, h.config, { email: 'driver-b@example.com', password: 'pw-b', role: 'driver', name: 'Driver B' });
+  driverB = await seedUser(h.sql, h.config, {
+    email: 'driver-b@example.com',
+    password: 'pw-b',
+    role: 'driver',
+    name: 'Driver B',
+  });
   await linkUserClient(h.sql, driverB, clientB);
   await setUserDefaultClient(h.sql, driverB, clientB);
 
-  await seedUser(h.sql, h.config, { email: 'admin@example.com', password: 'pw-admin', role: 'admin', name: 'Admin' });
-  const employee = await seedUser(h.sql, h.config, { email: 'employee@example.com', password: 'pw-emp', role: 'employee', name: 'Employee' });
+  await seedUser(h.sql, h.config, {
+    email: 'admin@example.com',
+    password: 'pw-admin',
+    role: 'admin',
+    name: 'Admin',
+  });
+  const employee = await seedUser(h.sql, h.config, {
+    email: 'employee@example.com',
+    password: 'pw-emp',
+    role: 'employee',
+    name: 'Employee',
+  });
   await linkUserClient(h.sql, employee, clientA);
 
   driverACookie = await loginCookie(app, 'driver-a@example.com', 'pw-a');
@@ -145,10 +165,17 @@ async function withOpenTrip(
   overrides: Partial<Omit<TripPayload, 'truckId'>>,
   run: (tripId: string) => Promise<void>,
 ): Promise<void> {
-  const opened = await post('/api/v1/trips', cookie, makeTripPayload(truckA, {
-    stops: [makeStop(storeA1, { docks: { A: 6, D: 2 } }), makeStop(storeA2, { note: 'Dejar palés vacíos' })],
-    ...overrides,
-  }));
+  const opened = await post(
+    '/api/v1/trips',
+    cookie,
+    makeTripPayload(truckA, {
+      stops: [
+        makeStop(storeA1, { docks: { A: 6, D: 2 } }),
+        makeStop(storeA2, { note: 'Dejar palés vacíos' }),
+      ],
+      ...overrides,
+    }),
+  );
   expect(opened.statusCode).toBe(201);
   const tripId = tripIdOf(opened);
   try {
@@ -217,9 +244,16 @@ describe('POST /api/v1/trips (TDD §8)', () => {
         note: null,
         docks: { A: 6, D: 2 },
       });
-      expect(stops[1]).toMatchObject({ position: 1, storeId: storeA2, types: ['C'], note: 'Dejar palés vacíos' });
+      expect(stops[1]).toMatchObject({
+        position: 1,
+        storeId: storeA2,
+        types: ['C'],
+        note: 'Dejar palés vacíos',
+      });
 
-      const audits = await h.sql<{ action: string }[]>`SELECT action FROM audit_log WHERE entity = 'trip' AND entity_id = ${tripId}`;
+      const audits = await h.sql<
+        { action: string }[]
+      >`SELECT action FROM audit_log WHERE entity = 'trip' AND entity_id = ${tripId}`;
       expect(audits.map((row) => row.action)).toEqual(['trip.created']);
     } finally {
       await post(`/api/v1/trips/${tripId}/close`, driverACookie, { kmEnd: 120_400 });
@@ -235,7 +269,9 @@ describe('POST /api/v1/trips (TDD §8)', () => {
     const tripId = tripIdOf(response);
 
     try {
-      const rows = await h.sql<{ id: string; note_enc: Buffer | null }[]>`SELECT id, note_enc FROM trip_stops WHERE trip_id = ${tripId}`;
+      const rows = await h.sql<
+        { id: string; note_enc: Buffer | null }[]
+      >`SELECT id, note_enc FROM trip_stops WHERE trip_id = ${tripId}`;
       const row = first(rows);
       expect(row.note_enc).not.toBeNull();
       const stored = row.note_enc ?? Buffer.alloc(0);
@@ -264,11 +300,17 @@ describe('POST /api/v1/trips (TDD §8)', () => {
       expect(replay.statusCode).toBe(200);
       expect(tripIdOf(replay)).toBe(tripId);
 
-      const trips = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM trips WHERE id = ${tripId}`;
+      const trips = await h.sql<
+        { n: number }[]
+      >`SELECT count(*)::int AS n FROM trips WHERE id = ${tripId}`;
       expect(first(trips).n).toBe(1);
-      const stops = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM trip_stops WHERE trip_id = ${tripId}`;
+      const stops = await h.sql<
+        { n: number }[]
+      >`SELECT count(*)::int AS n FROM trip_stops WHERE trip_id = ${tripId}`;
       expect(first(stops).n).toBe(1);
-      const audits = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM audit_log WHERE entity = 'trip' AND entity_id = ${tripId}`;
+      const audits = await h.sql<
+        { n: number }[]
+      >`SELECT count(*)::int AS n FROM audit_log WHERE entity = 'trip' AND entity_id = ${tripId}`;
       expect(first(audits).n).toBe(1);
     } finally {
       await post(`/api/v1/trips/${tripId}/close`, driverACookie, { kmEnd: 120_600 });
@@ -293,7 +335,11 @@ describe('POST /api/v1/trips (TDD §8)', () => {
 
   it('rejects a trip id already used by another driver without disclosure', async () => {
     await withOpenTrip(driverACookie, {}, async (tripId) => {
-      const stolen = await post('/api/v1/trips', driverBCookie, { ...makeTripPayload(truckA), id: tripId, truckId: truckB });
+      const stolen = await post('/api/v1/trips', driverBCookie, {
+        ...makeTripPayload(truckA),
+        id: tripId,
+        truckId: truckB,
+      });
       expect(stolen.statusCode).toBe(403);
       expect(stolen.json()).toMatchObject({ code: 'TRIP_ID_CONFLICT' });
       expect(stolen.body).not.toContain(driverA);
@@ -310,35 +356,61 @@ describe('POST /api/v1/trips (TDD §8)', () => {
     expect(withoutKm.statusCode).toBe(400);
     expect(withoutKm.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
 
-    const unknownTruck = await post('/api/v1/trips', driverACookie, makeTripPayload(crypto.randomUUID()));
+    const unknownTruck = await post(
+      '/api/v1/trips',
+      driverACookie,
+      makeTripPayload(crypto.randomUUID()),
+    );
     expect(unknownTruck.statusCode).toBe(400);
 
-    const foreignStore = await post('/api/v1/trips', driverACookie, makeTripPayload(truckA, {
-      stops: [makeStop(storeB1)],
-    }));
+    const foreignStore = await post(
+      '/api/v1/trips',
+      driverACookie,
+      makeTripPayload(truckA, {
+        stops: [makeStop(storeB1)],
+      }),
+    );
     expect(foreignStore.statusCode).toBe(400);
     expect(foreignStore.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
 
-    const badUuid = await post('/api/v1/trips', driverACookie, { ...makeTripPayload(truckA), id: 'not-a-uuid-v7' });
+    const badUuid = await post('/api/v1/trips', driverACookie, {
+      ...makeTripPayload(truckA),
+      id: 'not-a-uuid-v7',
+    });
     expect(badUuid.statusCode).toBe(400);
     expect(badUuid.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
 
-    const duplicateType = await post('/api/v1/trips', driverACookie, makeTripPayload(truckA, {
-      stops: [makeStop(storeA1, { types: ['S', 'S'] })],
-    }));
+    const duplicateType = await post(
+      '/api/v1/trips',
+      driverACookie,
+      makeTripPayload(truckA, {
+        stops: [makeStop(storeA1, { types: ['S', 'S'] })],
+      }),
+    );
     expect(duplicateType.statusCode).toBe(400);
     expect(duplicateType.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
-    expect(String((duplicateType.json() as Record<string, unknown>)['detail'])).toContain('duplicate load type');
+    expect(String((duplicateType.json() as Record<string, unknown>)['detail'])).toContain(
+      'duplicate load type',
+    );
   });
 
   it('rejects an explicit clientId the driver does not belong to', async () => {
-    const response = await post('/api/v1/trips', driverACookie, makeTripPayload(truckA, { clientId: clientB }));
+    const response = await post(
+      '/api/v1/trips',
+      driverACookie,
+      makeTripPayload(truckA, { clientId: clientB }),
+    );
     expect(response.statusCode).toBe(403);
     expect(response.json()).toMatchObject({ code: 'FORBIDDEN' });
   });
 
   it('resolves the client from user_clients when no default is set', async () => {
-    const driverC = await seedUser(h.sql, h.config, { email: 'driver-c@example.com', password: 'pw-c', role: 'driver', name: 'Driver C' });
+    const driverC = await seedUser(h.sql, h.config, {
+      email: 'driver-c@example.com',
+      password: 'pw-c',
+      role: 'driver',
+      name: 'Driver C',
+    });
     await linkUserClient(h.sql, driverC, clientA);
     const driverCCookie = await loginCookie(app, 'driver-c@example.com', 'pw-c');
 
@@ -361,11 +433,17 @@ describe('PATCH /api/v1/trips/:id (TDD §8, ADR-007)', () => {
 
   it('denies other drivers and non-driver roles (ownership + role)', async () => {
     await withOpenTrip(driverACookie, {}, async (tripId) => {
-      const stranger = await patch(`/api/v1/trips/${tripId}`, driverBCookie, { version: 1, loadLabel: 'robado' });
+      const stranger = await patch(`/api/v1/trips/${tripId}`, driverBCookie, {
+        version: 1,
+        loadLabel: 'robado',
+      });
       expect(stranger.statusCode).toBe(403);
       expect(stranger.json()).toMatchObject({ code: 'FORBIDDEN' });
 
-      const admin = await patch(`/api/v1/trips/${tripId}`, adminCookie, { version: 1, loadLabel: 'admin' });
+      const admin = await patch(`/api/v1/trips/${tripId}`, adminCookie, {
+        version: 1,
+        loadLabel: 'admin',
+      });
       expect(admin.statusCode).toBe(403);
     });
   });
@@ -389,7 +467,9 @@ describe('PATCH /api/v1/trips/:id (TDD §8, ADR-007)', () => {
         status: 'open',
       });
 
-      const audits = await h.sql<{ action: string }[]>`SELECT action FROM audit_log WHERE entity = 'trip' AND entity_id = ${tripId}`;
+      const audits = await h.sql<
+        { action: string }[]
+      >`SELECT action FROM audit_log WHERE entity = 'trip' AND entity_id = ${tripId}`;
       expect(audits.map((row) => row.action)).toEqual(['trip.created', 'trip.updated']);
     });
   });
@@ -397,14 +477,22 @@ describe('PATCH /api/v1/trips/:id (TDD §8, ADR-007)', () => {
   it('answers 409 VERSION_CONFLICT on a stale version and leaves the trip unchanged', async () => {
     await withOpenTrip(driverACookie, { kmStart: 200 }, async (tripId) => {
       // bring the trip to version 2 first
-      const bump = await patch(`/api/v1/trips/${tripId}`, driverACookie, { version: 1, kmStart: 250 });
+      const bump = await patch(`/api/v1/trips/${tripId}`, driverACookie, {
+        version: 1,
+        kmStart: 250,
+      });
       expect(bump.statusCode).toBe(200);
 
-      const stale = await patch(`/api/v1/trips/${tripId}`, driverACookie, { version: 1, kmStart: 999 });
+      const stale = await patch(`/api/v1/trips/${tripId}`, driverACookie, {
+        version: 1,
+        kmStart: 999,
+      });
       expect(stale.statusCode).toBe(409);
       expect(stale.json()).toMatchObject({ status: 409, code: 'VERSION_CONFLICT' });
 
-      const rows = await h.sql<{ km_start: number; version: number }[]>`SELECT km_start, version FROM trips WHERE id = ${tripId}`;
+      const rows = await h.sql<
+        { km_start: number; version: number }[]
+      >`SELECT km_start, version FROM trips WHERE id = ${tripId}`;
       expect(first(rows)).toEqual({ km_start: 250, version: 2 });
     });
   });
@@ -420,27 +508,39 @@ describe('PATCH /api/v1/trips/:id (TDD §8, ADR-007)', () => {
   it('replaces the stop list when stops are provided', async () => {
     await withOpenTrip(driverACookie, { kmStart: 300 }, async (tripId) => {
       const newStops = [makeStop(storeA2, { types: ['P'], docks: { C: 4 } })];
-      const response = await patch(`/api/v1/trips/${tripId}`, driverACookie, { version: 1, stops: newStops });
+      const response = await patch(`/api/v1/trips/${tripId}`, driverACookie, {
+        version: 1,
+        stops: newStops,
+      });
 
       expect(response.statusCode).toBe(200);
       const stops = expectObject(response)['stops'] as readonly Record<string, unknown>[];
       expect(stops).toHaveLength(1);
       expect(stops[0]).toMatchObject({ id: newStops[0]?.id, storeId: storeA2, docks: { C: 4 } });
 
-      const rows = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM trip_stops WHERE trip_id = ${tripId}`;
+      const rows = await h.sql<
+        { n: number }[]
+      >`SELECT count(*)::int AS n FROM trip_stops WHERE trip_id = ${tripId}`;
       expect(first(rows).n).toBe(1);
     });
   });
 
   it('rejects patching a closed trip (immutable, ADR-007)', async () => {
-    const opened = await post('/api/v1/trips', driverACookie, makeTripPayload(truckA, { kmStart: 400 }));
+    const opened = await post(
+      '/api/v1/trips',
+      driverACookie,
+      makeTripPayload(truckA, { kmStart: 400 }),
+    );
     expect(opened.statusCode).toBe(201);
     const tripId = tripIdOf(opened);
 
     const closed = await post(`/api/v1/trips/${tripId}/close`, driverACookie, { kmEnd: 450 });
     expect(closed.statusCode).toBe(200);
 
-    const response = await patch(`/api/v1/trips/${tripId}`, driverACookie, { version: 2, kmStart: 401 });
+    const response = await patch(`/api/v1/trips/${tripId}`, driverACookie, {
+      version: 2,
+      kmStart: 401,
+    });
     expect(response.statusCode).toBe(409);
     expect(response.json()).toMatchObject({ status: 409, code: 'TRIP_CLOSED' });
   });
@@ -453,10 +553,18 @@ describe('POST /api/v1/trips/:id/close (TDD §8)', () => {
 
       expect(response.statusCode).toBe(200);
       const body = expectObject(response);
-      expect(body).toMatchObject({ id: tripId, status: 'closed', kmStart: 500, kmEnd: 560, version: 2 });
+      expect(body).toMatchObject({
+        id: tripId,
+        status: 'closed',
+        kmStart: 500,
+        kmEnd: 560,
+        version: 2,
+      });
       expect(typeof body['closedAt']).toBe('string');
 
-      const audits = await h.sql<{ action: string }[]>`SELECT action FROM audit_log WHERE entity = 'trip' AND entity_id = ${tripId}`;
+      const audits = await h.sql<
+        { action: string }[]
+      >`SELECT action FROM audit_log WHERE entity = 'trip' AND entity_id = ${tripId}`;
       expect(audits.map((row) => row.action)).toEqual(['trip.created', 'trip.closed']);
     });
   });
@@ -473,7 +581,11 @@ describe('POST /api/v1/trips/:id/close (TDD §8)', () => {
   });
 
   it('rejects closing twice and denies other drivers', async () => {
-    const opened = await post('/api/v1/trips', driverACookie, makeTripPayload(truckA, { kmStart: 700 }));
+    const opened = await post(
+      '/api/v1/trips',
+      driverACookie,
+      makeTripPayload(truckA, { kmStart: 700 }),
+    );
     expect(opened.statusCode).toBe(201);
     const tripId = tripIdOf(opened);
 
@@ -585,10 +697,14 @@ describe('GET /api/v1/trips?from&to&driver (TDD §8)', () => {
   });
 
   it('clears shift and loadLabel with an explicit null in the patch', async () => {
-    const opened = await post('/api/v1/trips', driverACookie, makeTripPayload(truckA, {
-      shift: 'M',
-      loadLabel: 'Ruta 12',
-    }));
+    const opened = await post(
+      '/api/v1/trips',
+      driverACookie,
+      makeTripPayload(truckA, {
+        shift: 'M',
+        loadLabel: 'Ruta 12',
+      }),
+    );
     expect(opened.statusCode).toBe(201);
     const tripId = tripIdOf(opened);
 

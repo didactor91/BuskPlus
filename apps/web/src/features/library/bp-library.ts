@@ -65,7 +65,11 @@ interface ItemMeta {
 
 const metaFor = (item: SavedItemSummary): ItemMeta => {
   const kindLabel = item.kind === 'route' ? 'Ruta' : 'Plan';
-  const when = new Date(item.at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+  const when = new Date(item.at).toLocaleDateString('es-ES', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
   return { kindLabel, when };
 };
 
@@ -77,7 +81,6 @@ export class BpLibrary extends BaseElement {
   static get is(): string {
     return TAG;
   }
-
 
   get items(): readonly SavedItemSummary[] {
     return this.#items;
@@ -175,15 +178,21 @@ export class BpLibrary extends BaseElement {
     list.setAttribute('aria-label', 'Guardadas');
 
     this.listen(saveActions, 'click', (event) => {
-      const button = event.target instanceof Element ? event.target.closest('button[data-act]') : null;
+      const button =
+        event.target instanceof Element ? event.target.closest('button[data-act]') : null;
       if (button === null) return;
       const kind = button.getAttribute('data-act') === 'save-route' ? 'route' : 'plan';
       this.dispatchEvent(
-        new CustomEvent<BpLibrarySaveDetail>('save', { detail: { kind }, bubbles: true, composed: true }),
+        new CustomEvent<BpLibrarySaveDetail>('save', {
+          detail: { kind },
+          bubbles: true,
+          composed: true,
+        }),
       );
     });
     this.listen(exportActions, 'click', (event) => {
-      const button = event.target instanceof Element ? event.target.closest('button[data-act]') : null;
+      const button =
+        event.target instanceof Element ? event.target.closest('button[data-act]') : null;
       if (button === null) return;
       this.dispatchEvent(
         new CustomEvent<BpLibraryExportDetail>('export', {
@@ -194,12 +203,14 @@ export class BpLibrary extends BaseElement {
       );
     });
     this.listen(importActions, 'click', (event) => {
-      const button = event.target instanceof Element ? event.target.closest('button[data-act]') : null;
+      const button =
+        event.target instanceof Element ? event.target.closest('button[data-act]') : null;
       if (button === null) return;
       void this.#emitImport(file, importPass.value);
     });
     this.listen(list, 'click', (event) => {
-      const button = event.target instanceof Element ? event.target.closest('button[data-act]') : null;
+      const button =
+        event.target instanceof Element ? event.target.closest('button[data-act]') : null;
       if (button === null) return;
       const id = button.getAttribute('data-id') ?? '';
       const act = button.getAttribute('data-act');
@@ -213,7 +224,11 @@ export class BpLibrary extends BaseElement {
         );
       } else if (act === 'delete-item') {
         this.dispatchEvent(
-          new CustomEvent<BpLibraryDeleteDetail>('delete', { detail: { itemId: id }, bubbles: true, composed: true }),
+          new CustomEvent<BpLibraryDeleteDetail>('delete', {
+            detail: { itemId: id },
+            bubbles: true,
+            composed: true,
+          }),
         );
       }
     });
@@ -225,9 +240,16 @@ export class BpLibrary extends BaseElement {
   async #emitImport(file: HTMLInputElement, passphrase: string): Promise<void> {
     const selected = file.files?.[0];
     if (selected === undefined || selected === null) return;
-    const text = typeof selected.text === 'function' ? await selected.text() : await this.#readFallback(selected);
+    const text =
+      typeof selected.text === 'function'
+        ? await selected.text()
+        : await this.#readFallback(selected);
     this.dispatchEvent(
-      new CustomEvent<BpLibraryImportDetail>('import', { detail: { text, passphrase }, bubbles: true, composed: true }),
+      new CustomEvent<BpLibraryImportDetail>('import', {
+        detail: { text, passphrase },
+        bubbles: true,
+        composed: true,
+      }),
     );
   }
 

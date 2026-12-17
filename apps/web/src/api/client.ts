@@ -51,7 +51,9 @@ export interface ApiClient {
   logout(): Promise<void>;
   me(): Promise<CurrentUser>;
 
-  listStores(options?: { readonly ifNoneMatch?: string }): Promise<CatalogResponse<readonly Store[]>>;
+  listStores(options?: {
+    readonly ifNoneMatch?: string;
+  }): Promise<CatalogResponse<readonly Store[]>>;
   getFacility(
     id: string,
     options?: { readonly ifNoneMatch?: string },
@@ -200,14 +202,19 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   };
 
   return {
-    login: (email, password) => data<LoginResponse>('POST', '/api/v1/auth/login', { body: { email, password } }),
+    login: (email, password) =>
+      data<LoginResponse>('POST', '/api/v1/auth/login', { body: { email, password } }),
     logout: async () => {
       await request<void>('POST', '/api/v1/auth/logout');
     },
     me: () => data<CurrentUser>('GET', '/api/v1/me'),
 
     listStores: async (options) =>
-      catalog(await request<readonly Store[]>('GET', '/api/v1/stores', { ifNoneMatch: options?.ifNoneMatch })),
+      catalog(
+        await request<readonly Store[]>('GET', '/api/v1/stores', {
+          ifNoneMatch: options?.ifNoneMatch,
+        }),
+      ),
     getFacility: async (id, options) =>
       catalog(
         await request<Facility>('GET', `/api/v1/facilities/${encodeURIComponent(id)}`, {
@@ -216,13 +223,18 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       ),
 
     listPlanTemplates: () => data<readonly PlanTemplate[]>('GET', '/api/v1/plan-templates'),
-    createPlanTemplate: (input) => data<PlanTemplate>('POST', '/api/v1/plan-templates', { body: input }),
+    createPlanTemplate: (input) =>
+      data<PlanTemplate>('POST', '/api/v1/plan-templates', { body: input }),
     patchPlanTemplate: (id, input) =>
-      data<PlanTemplate>('PATCH', `/api/v1/plan-templates/${encodeURIComponent(id)}`, { body: input }),
+      data<PlanTemplate>('PATCH', `/api/v1/plan-templates/${encodeURIComponent(id)}`, {
+        body: input,
+      }),
 
     createTrip: (input) => data<TripDto>('POST', '/api/v1/trips', { body: input }),
-    updateTrip: (id, input) => data<TripDto>('PATCH', `/api/v1/trips/${encodeURIComponent(id)}`, { body: input }),
-    closeTrip: (id, input) => data<TripDto>('POST', `/api/v1/trips/${encodeURIComponent(id)}/close`, { body: input }),
+    updateTrip: (id, input) =>
+      data<TripDto>('PATCH', `/api/v1/trips/${encodeURIComponent(id)}`, { body: input }),
+    closeTrip: (id, input) =>
+      data<TripDto>('POST', `/api/v1/trips/${encodeURIComponent(id)}/close`, { body: input }),
     listTrips: (query) => data<readonly TripDto[]>('GET', listTripsPath(query)),
 
     sync: async (request) => {

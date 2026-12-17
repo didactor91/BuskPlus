@@ -34,20 +34,33 @@ const makeFetch = (
   handler: (url: string, init: RequestInit) => Response,
 ): { fetch: FetchLike; calls: RecordedCall[] } => {
   const calls: RecordedCall[] = [];
-  const fetchImpl: FetchLike = vi.fn(async (url: string, init: RequestInit = {}): Promise<Response> => {
-    calls.push({ url, init });
-    return handler(url, init);
-  });
+  const fetchImpl: FetchLike = vi.fn(
+    async (url: string, init: RequestInit = {}): Promise<Response> => {
+      calls.push({ url, init });
+      return handler(url, init);
+    },
+  );
   return { fetch: fetchImpl, calls };
 };
 
 const problem = (status: number, code: string, detail: string): Response =>
-  new Response(JSON.stringify({ type: 'about:blank', title: 'Conflict', status, code, detail, request_id: 'r-1' }), {
-    status,
-    headers: { 'content-type': 'application/problem+json' },
-  });
+  new Response(
+    JSON.stringify({
+      type: 'about:blank',
+      title: 'Conflict',
+      status,
+      code,
+      detail,
+      request_id: 'r-1',
+    }),
+    {
+      status,
+      headers: { 'content-type': 'application/problem+json' },
+    },
+  );
 
-const headerOf = (init: RequestInit, name: string): string | null => new Headers(init.headers).get(name);
+const headerOf = (init: RequestInit, name: string): string | null =>
+  new Headers(init.headers).get(name);
 
 /** Indexed access under `noUncheckedIndexedAccess`; throws when absent. */
 const requireCall = (calls: RecordedCall[], index = 0): RecordedCall => {
@@ -71,7 +84,10 @@ describe('createApiClient · session endpoints (TDD §8)', () => {
     expect(call.init.credentials).toBe('include');
     expect(headerOf(call.init, 'content-type')).toBe('application/json');
     expect(headerOf(call.init, 'x-csrf-token')).toBeTruthy();
-    expect(JSON.parse(String(call.init.body))).toEqual({ email: 'ana@buskplu.cat', password: 'secret' });
+    expect(JSON.parse(String(call.init.body))).toEqual({
+      email: 'ana@buskplu.cat',
+      password: 'secret',
+    });
   });
 
   it('logout posts and resolves on 204 without a body', async () => {
@@ -108,7 +124,9 @@ describe('createApiClient · session endpoints (TDD §8)', () => {
 
 describe('createApiClient · problem+json → typed errors (TDD §6)', () => {
   it('maps a problem document onto ApiError with the stable code and status', async () => {
-    const { fetch } = makeFetch(() => problem(409, 'TRIP_EXISTS', 'A different trip already uses this id'));
+    const { fetch } = makeFetch(() =>
+      problem(409, 'TRIP_EXISTS', 'A different trip already uses this id'),
+    );
     const client = createApiClient({ fetch });
 
     const error = await client.createTrip(createTripInput()).catch((cause: unknown) => cause);
@@ -122,7 +140,11 @@ describe('createApiClient · problem+json → typed errors (TDD §6)', () => {
 
   it('falls back to a UNKNOWN typed error when the body is not problem+json', async () => {
     const { fetch } = makeFetch(
-      () => new Response('<html>oops</html>', { status: 502, headers: { 'content-type': 'text/html' } }),
+      () =>
+        new Response('<html>oops</html>', {
+          status: 502,
+          headers: { 'content-type': 'text/html' },
+        }),
     );
     const client = createApiClient({ fetch });
 
@@ -166,7 +188,9 @@ describe('createApiClient · catalog reads with ETag (TDD §8, T-103)', () => {
 
   it('getFacility reads one facility by id', async () => {
     const facility = { id: 'supsa', name: 'SUPSA', entry: 5, docks: { A: 10 } };
-    const { fetch, calls } = makeFetch(() => jsonResponse(facility, { headers: { etag: '"f-1"' } }));
+    const { fetch, calls } = makeFetch(() =>
+      jsonResponse(facility, { headers: { etag: '"f-1"' } }),
+    );
     const client = createApiClient({ fetch });
 
     await expect(client.getFacility('supsa')).resolves.toEqual({ data: facility, etag: '"f-1"' });
@@ -177,7 +201,12 @@ describe('createApiClient · catalog reads with ETag (TDD §8, T-103)', () => {
 describe('createApiClient · plan templates (TDD §8)', () => {
   it('lists templates', async () => {
     const templates = [
-      { id: '0195c8e2-7f6a-7c0e-9a1b-2c3d4e5f6a7b', clientId: '0195c8e2-7f6a-7c0e-9a1b-2c3d4e5f6a7c', name: 'Setmana 1', trips: [] },
+      {
+        id: '0195c8e2-7f6a-7c0e-9a1b-2c3d4e5f6a7b',
+        clientId: '0195c8e2-7f6a-7c0e-9a1b-2c3d4e5f6a7c',
+        name: 'Setmana 1',
+        trips: [],
+      },
     ];
     const { fetch, calls } = makeFetch(() => jsonResponse(templates));
     const client = createApiClient({ fetch });
@@ -198,7 +227,9 @@ describe('createApiClient · plan templates (TDD §8)', () => {
     expect(created.init.method).toBe('POST');
     expect(headerOf(created.init, 'x-csrf-token')).toBeTruthy();
 
-    await expect(client.patchPlanTemplate(template.id, { name: 'Setmana 2' })).resolves.toEqual(template);
+    await expect(client.patchPlanTemplate(template.id, { name: 'Setmana 2' })).resolves.toEqual(
+      template,
+    );
     const patched = requireCall(calls, 1);
     expect(patched.url).toBe(`/api/v1/plan-templates/${template.id}`);
     expect(patched.init.method).toBe('PATCH');
@@ -207,7 +238,12 @@ describe('createApiClient · plan templates (TDD §8)', () => {
 
 describe('createApiClient · trips (TDD §8, ADR-007)', () => {
   it('createTrip posts the payload and returns the stored trip', async () => {
-    const trip = { id: '0195c8e2-7f6a-7c0e-9a1b-2c3d4e5f6a7b', status: 'open', version: 1, stops: [] };
+    const trip = {
+      id: '0195c8e2-7f6a-7c0e-9a1b-2c3d4e5f6a7b',
+      status: 'open',
+      version: 1,
+      stops: [],
+    };
     const { fetch, calls } = makeFetch(() => jsonResponse(trip, { status: 201 }));
     const client = createApiClient({ fetch });
 
@@ -232,7 +268,12 @@ describe('createApiClient · trips (TDD §8, ADR-007)', () => {
   });
 
   it('closeTrip posts the final km', async () => {
-    const trip = { id: '0195c8e2-7f6a-7c0e-9a1b-2c3d4e5f6a7b', status: 'closed', kmEnd: 320, stops: [] };
+    const trip = {
+      id: '0195c8e2-7f6a-7c0e-9a1b-2c3d4e5f6a7b',
+      status: 'closed',
+      kmEnd: 320,
+      stops: [],
+    };
     const { fetch, calls } = makeFetch(() => jsonResponse(trip));
     const client = createApiClient({ fetch });
     const tripId = '0195c8e2-7f6a-7c0e-9a1b-2c3d4e5f6a7b';
@@ -248,7 +289,11 @@ describe('createApiClient · trips (TDD §8, ADR-007)', () => {
     const { fetch, calls } = makeFetch(() => jsonResponse([]));
     const client = createApiClient({ fetch });
 
-    await client.listTrips({ from: '2026-01-01', to: '2026-01-31', driver: '0195c8e2-7f6a-7c0e-9a1b-2c3d4e5f6a7b' });
+    await client.listTrips({
+      from: '2026-01-01',
+      to: '2026-01-31',
+      driver: '0195c8e2-7f6a-7c0e-9a1b-2c3d4e5f6a7b',
+    });
     expect(calls[0]?.url).toBe(
       '/api/v1/trips?from=2026-01-01&to=2026-01-31&driver=0195c8e2-7f6a-7c0e-9a1b-2c3d4e5f6a7b',
     );

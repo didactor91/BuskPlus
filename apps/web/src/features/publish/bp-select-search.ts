@@ -75,7 +75,11 @@ export class BpSelectSearch extends BaseElement {
     this.append(style);
   }
 
-  protected override onAttribute(name: string, _oldValue: string | null, newValue: string | null): void {
+  protected override onAttribute(
+    name: string,
+    _oldValue: string | null,
+    newValue: string | null,
+  ): void {
     if (name === 'options') {
       this.#options = this.#parseOptions(newValue);
       this.#open = false;

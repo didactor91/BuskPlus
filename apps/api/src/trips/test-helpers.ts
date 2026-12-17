@@ -27,7 +27,9 @@ export function uuidv7(): string {
 }
 
 export async function seedClient(sql: Sql, name: string): Promise<string> {
-  const rows = await sql<{ id: string }[]>`INSERT INTO clients (name) VALUES (${name}) RETURNING id`;
+  const rows = await sql<
+    { id: string }[]
+  >`INSERT INTO clients (name) VALUES (${name}) RETURNING id`;
   return first(rows).id;
 }
 
@@ -53,7 +55,11 @@ export async function linkUserClient(sql: Sql, userId: string, clientId: string)
   await sql`INSERT INTO user_clients (user_id, client_id) VALUES (${userId}, ${clientId})`;
 }
 
-export async function setUserDefaultClient(sql: Sql, userId: string, clientId: string): Promise<void> {
+export async function setUserDefaultClient(
+  sql: Sql,
+  userId: string,
+  clientId: string,
+): Promise<void> {
   await sql`UPDATE users SET default_client_id = ${clientId} WHERE id = ${userId}`;
 }
 
@@ -69,7 +75,10 @@ export interface StopPayload {
   readonly docks?: Readonly<Record<string, number>>;
 }
 
-export function makeStop(storeId: string, overrides: Partial<Omit<StopPayload, 'storeId'>> = {}): StopPayload {
+export function makeStop(
+  storeId: string,
+  overrides: Partial<Omit<StopPayload, 'storeId'>> = {},
+): StopPayload {
   return {
     id: uuidv7(),
     storeId,
@@ -94,7 +103,10 @@ export interface TripPayload {
   readonly stops?: readonly StopPayload[];
 }
 
-export function makeTripPayload(truckId: string, overrides: Partial<Omit<TripPayload, 'truckId'>> = {}): TripPayload {
+export function makeTripPayload(
+  truckId: string,
+  overrides: Partial<Omit<TripPayload, 'truckId'>> = {},
+): TripPayload {
   return {
     id: uuidv7(),
     truckId,

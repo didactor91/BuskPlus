@@ -80,7 +80,10 @@ function aad(field: FieldRef): Buffer {
 function findKey(keyset: readonly EncKey[], idByte: number): Uint8Array {
   const key = keyset.find((candidate) => keyIdByte(candidate.id) === idByte);
   if (key === undefined) {
-    throw new FieldCryptoError('unknown_key_id', `no configured encryption key with id "${idByte}"`);
+    throw new FieldCryptoError(
+      'unknown_key_id',
+      `no configured encryption key with id "${idByte}"`,
+    );
   }
   return key.key;
 }
@@ -120,7 +123,10 @@ export function decryptField(
   }
   const version = buffer.readUInt8(0);
   if (version !== VERSION) {
-    throw new FieldCryptoError('unsupported_version', `unsupported field format version ${version}`);
+    throw new FieldCryptoError(
+      'unsupported_version',
+      `unsupported field format version ${version}`,
+    );
   }
   const idByte = buffer.readUInt8(1);
   const key = findKey(keyset, idByte);

@@ -66,7 +66,13 @@ describe('sw-core: cache naming and versioning', () => {
   });
 
   it('lists every prefixed cache that is not kept for deletion', () => {
-    const all = ['buskplu-precache-v1', 'buskplu-runtime-v1', 'buskplu-precache-v0', 'workbox-xyz', ''];
+    const all = [
+      'buskplu-precache-v1',
+      'buskplu-runtime-v1',
+      'buskplu-precache-v0',
+      'workbox-xyz',
+      '',
+    ];
     const keep = ['buskplu-precache-v1', 'buskplu-runtime-v1'];
     expect(outdatedCacheNames(all, keep)).toEqual(['buskplu-precache-v0']);
   });
@@ -195,15 +201,24 @@ describe('sw-core: network-first handler', () => {
   it('serves the cached index.html fallback for offline navigations', async () => {
     const harness = makeCaches();
     await harness.put(RUNTIME_NAME, `${ORIGIN}/index.html`, makeResponse('<html>shell</html>'));
-    const response = await runNetworkFirst(harness, makeRequest('/plan'), async () => {
-      throw new Error('offline');
-    }, `${ORIGIN}/index.html`);
+    const response = await runNetworkFirst(
+      harness,
+      makeRequest('/plan'),
+      async () => {
+        throw new Error('offline');
+      },
+      `${ORIGIN}/index.html`,
+    );
     expect(await response.text()).toBe('<html>shell</html>');
   });
 
   it('serves the precached shell from the fallback cache for offline navigations', async () => {
     const harness = makeCaches();
-    await harness.put(PRECACHE_NAME, `${ORIGIN}/index.html`, makeResponse('<html>precached</html>'));
+    await harness.put(
+      PRECACHE_NAME,
+      `${ORIGIN}/index.html`,
+      makeResponse('<html>precached</html>'),
+    );
     const response = await handleFetch({
       request: makeRequest('/plan'),
       caches: harness.caches,
@@ -233,9 +248,7 @@ describe('sw-core: stale-while-revalidate handler', () => {
     const response = await runSwar(harness, request, async () => makeResponse('fresh-stores'));
     expect(await response.text()).toBe('stale-stores');
     await flush();
-    const updated = await harness.caches
-      .open(RUNTIME_NAME)
-      .then((cache) => cache.match(request));
+    const updated = await harness.caches.open(RUNTIME_NAME).then((cache) => cache.match(request));
     expect(updated && (await updated.text())).toBe('fresh-stores');
   });
 

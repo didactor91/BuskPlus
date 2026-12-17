@@ -49,7 +49,10 @@ function lex(text: string): Lexeme[] {
 
 /** Legacy-compatible normalization: accents stripped, case folded. */
 const normalize = (text: string): string =>
-  text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
 
 /** Canonical lookup key: a single digit equals its zero-padded form (`9` ≡ `09`, spec §3). */
 const idKey = (id: string): string => {
