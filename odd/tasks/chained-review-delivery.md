@@ -1,0 +1,42 @@
+# Chained review delivery · BuskPlu Web (slices revisables bajo RDD)
+
+Estado: en curso · Main: slices 01-07 mergeados · Continuación: `feat/step-08`..`feat/step-17`
+
+## Specs
+- **S1**: "Mantener RDD y revisar por slices" — dividir la entrega en candidatos pequeños que quepan en el presupuesto de revisión nativo.
+- **S2**: "Abrir PR y fusionar a main" — publicar la plataforma en `main` (GitHub Pages sirve desde `main`).
+- **S3**: "lo voy a levantar en mi propio server junto con otro proyecto, dejalo preparado, pero necesitare caonfigurar caddy con varios dominios/subdominios"
+
+## Tasks
+- T-1 · S1 · hecho — CI con PostgreSQL service + `TEST_DATABASE_URL` + teardown tolerante.
+- T-2 · S1 · hecho — Slices encadenados (≤160 KB de patch) y ramas creadas.
+- T-3 · S1 · en curso — Revisión nativa y merge secuencial por slice.
+- T-4 · S2 · pendiente — Verificación final: CI verde en `main` y Pages sirviendo la plataforma.
+
+## Presupuesto y correcciones
+- Presupuesto medido: cabe ~160 KB de patch (prompt por lente ~181 KB); falla ~195 KB.
+- Slice 07 (`review-222cd22e24c2e0c9`) aprobado tras corregir 2 CRITICAL: `trustProxy: 'loopback,uniquelocal'` (IP por cliente) y restauración de web-dist previo en fallos de preflight/rollback.
+- Linaje previo `review-7d1ae2d620a92069` quedó escalado tras rechazo del validador (R4-002 sin mecanismo de restauración de frontend).
+
+## Slices
+
+| Slice | Rama | Commit límite | Contenido |
+| --- | --- | --- | --- |
+| 01-06 | `main` | `d9d3fe3` | bootstrap, schema/domain/web core, API core+migrations, crypto, Mi Ruta+planner |
+| 07 | `main` | `d9d3fe3` | infra compose/Caddy, auth/sesión, prefijo /api/v1, rollback seguro y trustProxy |
+| 08 | `feat/step-08` | `1f0d262` | Carga + catálogo ETag |
+| 09 | `feat/step-09` | `881b0d6` | Plan semanal/IndexedDB |
+| 10 | `feat/step-10` | `081ce19` | backups age + env docs + PWA |
+| 11 | `feat/step-11` | `f089411` | deps Lighthouse/axe |
+| 12 | `feat/step-12` | `bd7fae9` | plantillas/viajes/sync API + landing |
+| 13 | `feat/step-13` | `925d6f7` | fix estilos + auditorías CI + admin API |
+| 14 | `feat/step-14` | `4d55faf` | cliente API/outbox + fix web/offline |
+| 15 | `feat/step-15` | `23e0044` | admin UI + e2e + type-only + Mi Ruta IndexedDB |
+| 16 | `feat/step-16` | `fee65f5` | publicar viaje + repostajes |
+| 17 | `feat/step-17` | `pendiente` | docs seguridad + cobertura + umbrales + fixes + informes + este doc |
+
+## Log
+- L1 (2026-12-16, usuario): "continua donde lo dejamos!"
+- L4 (decisión usuario): "Mantener RDD y revisar por slices".
+- L9 (evidencia): slices 01-06 mergeados (PRs #3-#9); slices 07 reconstruido con fixes de CI/cobertura/flake.
+- L10 (evidencia): slice 07 PR #10 mergeado tras revisión nativa aprobada y reconocida.
