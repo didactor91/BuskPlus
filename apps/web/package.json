@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "build": "vite build"
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort"
   }
 }

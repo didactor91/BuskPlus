@@ -41,6 +41,8 @@ import {
   type CreateStoreInput,
   type CreateTruckInput,
   type CreateUserInput,
+  type ListQuery,
+  type Paged,
   type RefuelDto,
   type TruckDto,
   type UpdateClientInput,
@@ -80,6 +82,16 @@ function isForeignKeyViolation(error: unknown): boolean {
 }
 
 // --- existence validators (clean 400s instead of FK failures) ----------------------
+
+/**
+ * ILIKE pattern of the `q` text filter (T-210): `null` disables the filter
+ * so the caller can always embed the same SQL clause. `%` and `_` in user
+ * input are escaped so they match literally.
+ */
+function likePattern(q: string): string | null {
+  if (q === '') return null;
+  return `%${q.replace(/[\\%_]/g, '\\$&')}%`;
+}
 
 export async function assertClientExists(sql: Sql | TransactionSql, clientId: string): Promise<void> {
   const rows = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM clients WHERE id = ${clientId}`;
@@ -165,6 +177,18 @@ export async function deleteClient(sql: Db, id: string): Promise<void> {
   }
 }
 
+/** Admin list (T-210): clients ordered by name, filtered by `q`, paged. */
+export async function listClients(sql: Sql, query: ListQuery): Promise<Paged<ClientDto>> {
+  const pattern = likePattern(query.q);
+  const counts = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM clients
+    WHERE (${pattern}::text IS NULL OR name ILIKE ${pattern})`;
+  const rows = await sql<ClientRow[]>`SELECT id, name, created_at FROM clients
+    WHERE (${pattern}::text IS NULL OR name ILIKE ${pattern})
+    ORDER BY name, id
+    LIMIT ${query.limit} OFFSET ${query.offset}`;
+  return { items: rows.map(toClient), total: counts[0]?.n ?? 0 };
+}
+
 // --- trucks ------------------------------------------------------------------------
 
 interface TruckRow {
@@ -227,6 +251,18 @@ export async function deleteTruck(sql: Db, id: string): Promise<void> {
     }
     throw error;
   }
+}
+
+/** Admin list (T-210): trucks ordered by plate, filtered by `q`, paged. */
+export async function listTrucks(sql: Sql, query: ListQuery): Promise<Paged<TruckDto>> {
+  const pattern = likePattern(query.q);
+  const counts = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM trucks
+    WHERE (${pattern}::text IS NULL OR plate ILIKE ${pattern} OR alias ILIKE ${pattern})`;
+  const rows = await sql<TruckRow[]>`SELECT id, plate, alias, active FROM trucks
+    WHERE (${pattern}::text IS NULL OR plate ILIKE ${pattern} OR alias ILIKE ${pattern})
+    ORDER BY plate, id
+    LIMIT ${query.limit} OFFSET ${query.offset}`;
+  return { items: rows.map(toTruck), total: counts[0]?.n ?? 0 };
 }
 
 // --- users (argon2id + encrypted PII + blind index) ----------------------------------
@@ -454,6 +490,32 @@ export async function deleteUser(sql: Db, id: string): Promise<void> {
   }
 }
 
+/**
+ * Admin list (T-210): users ordered by name, filtered by `q` (name only —
+ * emails are encrypted at rest so they are not searchable by substring).
+ * PII is decrypted at this boundary only; the DTO never carries the password
+ * hash or any ciphertext (TDD §9).
+ */
+export async function listUsers(
+  sql: Sql,
+  encKeys: readonly EncKey[],
+  query: ListQuery,
+): Promise<Paged<UserDto>> {
+  const pattern = likePattern(query.q);
+  const counts = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM users
+    WHERE (${pattern}::text IS NULL OR name ILIKE ${pattern})`;
+  const rows = await sql<UserCoreRow[]>`SELECT id, role, name, default_truck_id, default_client_id, active
+    FROM users
+    WHERE (${pattern}::text IS NULL OR name ILIKE ${pattern})
+    ORDER BY name, id
+    LIMIT ${query.limit} OFFSET ${query.offset}`;
+  const items: UserDto[] = [];
+  for (const row of rows) {
+    items.push(await toUserDto(sql, encKeys, row));
+  }
+  return { items, total: counts[0]?.n ?? 0 };
+}
+
 // --- stores --------------------------------------------------------------------------
 
 interface StoreDbRow {
@@ -554,6 +616,19 @@ export async function deleteStore(sql: Db, id: string): Promise<void> {
     }
     throw error;
   }
+}
+
+/** Admin list (T-210): stores ordered by name, filtered by `q`, paged. */
+export async function listStores(sql: Sql, query: ListQuery): Promise<Paged<Store>> {
+  const pattern = likePattern(query.q);
+  const counts = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM stores
+    WHERE (${pattern}::text IS NULL OR name ILIKE ${pattern} OR city ILIKE ${pattern} OR shop_code ILIKE ${pattern})`;
+  const rows = await sql<StoreDbRow[]>`SELECT id, client_id, shop_code, name, address, city, lat, lng, phone, opening, has_wifi, active
+    FROM stores
+    WHERE (${pattern}::text IS NULL OR name ILIKE ${pattern} OR city ILIKE ${pattern} OR shop_code ILIKE ${pattern})
+    ORDER BY name, id
+    LIMIT ${query.limit} OFFSET ${query.offset}`;
+  return { items: rows.map(toStoreDto), total: counts[0]?.n ?? 0 };
 }
 
 // --- facilities with docks ------------------------------------------------------------
@@ -670,6 +745,23 @@ export async function deleteFacility(sql: Db, id: string): Promise<void> {
   }
 }
 
+/** Admin list (T-210): facilities ordered by name, filtered by `q`, paged. */
+export async function listFacilities(sql: Sql, query: ListQuery): Promise<Paged<Facility>> {
+  const pattern = likePattern(query.q);
+  const counts = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM facilities
+    WHERE (${pattern}::text IS NULL OR name ILIKE ${pattern})`;
+  const rows = await sql<FacilityDbRow[]>`SELECT id, client_id, name, entry_pos FROM facilities
+    WHERE (${pattern}::text IS NULL OR name ILIKE ${pattern})
+    ORDER BY name, id
+    LIMIT ${query.limit} OFFSET ${query.offset}`;
+  const items: Facility[] = [];
+  for (const row of rows) {
+    const docks = await sql<DockDbRow[]>`SELECT code, pos FROM docks WHERE facility_id = ${row.id} ORDER BY pos, code`;
+    items.push(toFacilityDto(row, docks));
+  }
+  return { items, total: counts[0]?.n ?? 0 };
+}
+
 // --- refuels -------------------------------------------------------------------------
 
 interface RefuelRow {
@@ -719,13 +811,32 @@ export interface RefuelFilter {
   readonly to: string | null;
 }
 
+/** Shared, fully parameterized WHERE of the refuel list queries. */
+function refuelConditions(handle: Db, filter: RefuelFilter) {
+  return handle`WHERE (${filter.driverId}::uuid IS NULL OR driver_id = ${filter.driverId}::uuid)
+    AND (${filter.from}::date IS NULL OR refuel_date >= ${filter.from}::date)
+    AND (${filter.to}::date IS NULL OR refuel_date <= ${filter.to}::date)`;
+}
+
 /** Lists refuels newest-first, filtered by driver and inclusive date range. */
 export async function listRefuels(sql: Db, filter: RefuelFilter): Promise<readonly RefuelDto[]> {
   const rows = await sql<RefuelRow[]>`SELECT id, driver_id, truck_id, refuel_date, km, liters
     FROM refuels
-    WHERE (${filter.driverId}::uuid IS NULL OR driver_id = ${filter.driverId}::uuid)
-      AND (${filter.from}::date IS NULL OR refuel_date >= ${filter.from}::date)
-      AND (${filter.to}::date IS NULL OR refuel_date <= ${filter.to}::date)
+    ${refuelConditions(sql, filter)}
     ORDER BY refuel_date DESC, km DESC, id`;
   return rows.map(toRefuelDto);
+}
+
+/** Admin paged list (T-210): same order and filters, plus limit/offset. */
+export async function listAdminRefuels(
+  sql: Sql,
+  filter: RefuelFilter & { readonly limit: number; readonly offset: number },
+): Promise<Paged<RefuelDto>> {
+  const counts = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM refuels ${refuelConditions(sql, filter)}`;
+  const rows = await sql<RefuelRow[]>`SELECT id, driver_id, truck_id, refuel_date, km, liters
+    FROM refuels
+    ${refuelConditions(sql, filter)}
+    ORDER BY refuel_date DESC, km DESC, id
+    LIMIT ${filter.limit} OFFSET ${filter.offset}`;
+  return { items: rows.map(toRefuelDto), total: counts[0]?.n ?? 0 };
 }

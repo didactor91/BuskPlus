@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import '../route/route-home.js';
 import './plan-home.js';
 import { indexedDbPlanAdapter } from './plan-adapter.js';
+import { idbDelete } from '../../storage/indexeddb.js';
 import { emptyPlanWeek, type PlanWeek } from './plan-model.js';
 import type { BpPlanWeek } from './bp-plan-week.js';
 import type { RouteState } from '../route/route-model.js';
@@ -28,6 +29,7 @@ const routeState = (over: Partial<RouteState> = {}): RouteState => ({
 const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 10));
 
 async function makeHome(route: RouteState | null, plan: PlanWeek | null): Promise<HTMLElement> {
+  await idbDelete('trips', ROUTE_KEY);
   localStorage.setItem(ROUTE_KEY, route === null ? '' : JSON.stringify(route));
   await indexedDbPlanAdapter().save(plan ?? emptyPlanWeek());
   const home = document.createElement('bp-plan-home');

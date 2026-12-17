@@ -10,7 +10,7 @@ import { createPlanStore } from '../plan/plan-store.js';
 import { indexedDbPlanAdapter } from '../plan/plan-adapter.js';
 import type { PlanWeek } from '../plan/plan-model.js';
 import { createRouteStore } from '../route/route-store.js';
-import { localStorageRouteAdapter } from '../route/trips-adapter.js';
+import { routeAdapter } from '../route/trips-adapter.js';
 import { createLibraryStore } from './library-store.js';
 import { indexedDbLibraryAdapter } from './library-adapter.js';
 import { newSavedItemId, summarize, type SavedItem } from './library-model.js';
@@ -56,7 +56,7 @@ const itemFileName = (item: SavedItem): string => {
 
 export class BpLibraryHome extends BaseElement {
   #libraryStore = createLibraryStore(indexedDbLibraryAdapter());
-  #routeStore = createRouteStore(localStorageRouteAdapter());
+  #routeStore = createRouteStore(routeAdapter());
   #planStore = createPlanStore(indexedDbPlanAdapter());
   #built = false;
 

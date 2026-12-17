@@ -67,6 +67,10 @@ function del(url: string, cookie: string): Promise<InjectResult> {
   return app.inject({ method: 'DELETE', url, headers: { 'x-csrf-token': 'test-csrf', cookie } });
 }
 
+function get(url: string, cookie: string): Promise<InjectResult> {
+  return app.inject({ method: 'GET', url, headers: { cookie } });
+}
+
 async function auditsOf(entityId: string): Promise<readonly { action: string }[]> {
   return h.sql<{ action: string }[]>`SELECT action FROM audit_log WHERE entity = 'user' AND entity_id = ${entityId} ORDER BY id`;
 }
@@ -190,6 +194,52 @@ describe('POST /users (admin) — argon2id, encrypted fields, blind index', () =
     const { body } = await createUser({ email: 'audited-user@example.com' });
     const audits = await auditsOf(body.id);
     expect(audits.map((row) => row.action)).toEqual(['user.created']);
+  });
+});
+
+// --- T-210 · GET /api/v1/admin/users (admin list) --------------------------------
+
+describe('GET /api/v1/admin/users (admin list, T-210)', () => {
+  it('lists users with decrypted email and never a password hash or ciphertext', async () => {
+    await createUser({ email: 'list-me@example.com', name: 'List Me', phone: '600111222' });
+
+    const response = await get('/api/v1/admin/users?q=List%20Me', adminCookie);
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as { items: readonly UserDto[]; total: number };
+    expect(body.total).toBeGreaterThanOrEqual(1);
+    const listed = body.items.find((user) => user.email === 'list-me@example.com');
+    expect(listed).toBeDefined();
+    expect(listed).toMatchObject({ name: 'List Me', phone: '600111222', role: 'driver', active: true });
+
+    // The serialized body never carries the password hash or raw ciphertext.
+    expect(response.body).not.toContain('password_hash');
+    expect(response.body).not.toContain('passwordHash');
+    expect(response.body).not.toContain('email_enc');
+    for (const user of body.items) {
+      expect(Object.keys(user)).not.toContain('password_hash');
+      expect(Object.keys(user)).not.toContain('email_enc');
+      expect(Object.keys(user)).not.toContain('email_bidx');
+    }
+  });
+
+  it('paginates with limit and offset', async () => {
+    await createUser({ email: 'paged-a@example.com', name: 'Paged A' });
+    await createUser({ email: 'paged-b@example.com', name: 'Paged B' });
+
+    const page = await get('/api/v1/admin/users?q=Paged&limit=1', adminCookie);
+    expect(page.statusCode).toBe(200);
+    const body = page.json() as { items: readonly UserDto[]; total: number };
+    expect(body.items.length).toBe(1);
+    expect(body.total).toBeGreaterThanOrEqual(2);
+  });
+
+  it('answers drivers with 403 and anonymous with 401', async () => {
+    const denied = await get('/api/v1/admin/users', driverCookie);
+    expect(denied.statusCode).toBe(403);
+    expect(denied.json()).toMatchObject({ code: 'FORBIDDEN' });
+
+    const anonymous = await get('/api/v1/admin/users', '');
+    expect(anonymous.statusCode).toBe(401);
   });
 });
 
