@@ -154,9 +154,7 @@ export class BpPublishHome extends BaseElement {
     }
     if (!this.#built) {
       this.#outbox = this.#deps?.outbox ?? createOutbox();
-      this.#sync =
-        this.#deps?.sync ??
-        createSyncEngine({ api: createApiClient() });
+      this.#sync = this.#deps?.sync ?? createSyncEngine({ api: createApiClient() });
       this.#loadStores = this.#deps?.loadStores ?? defaultStoresLoader;
       this.#now = this.#deps?.now ?? (() => Date.now());
       this.#build();
@@ -192,12 +190,17 @@ export class BpPublishHome extends BaseElement {
 
     const wizard = document.createElement('bp-wizard') as BpWizard;
     wizard.hidden = true;
-    wizard.setAttribute('steps', JSON.stringify([
-      { id: 'base', title: 'Fecha, camión y km iniciales' },
-      { id: 'stops', title: 'Tiendas y tipos de carga' },
-    ]));
+    wizard.setAttribute(
+      'steps',
+      JSON.stringify([
+        { id: 'base', title: 'Fecha, camión y km iniciales' },
+        { id: 'stops', title: 'Tiendas y tipos de carga' },
+      ]),
+    );
     this.listen(wizard, 'next', (event) => this.#onNext(event as CustomEvent<BpWizardEventDetail>));
-    this.listen(wizard, 'finish', (event) => this.#onFinish(event as CustomEvent<BpWizardEventDetail>));
+    this.listen(wizard, 'finish', (event) =>
+      this.#onFinish(event as CustomEvent<BpWizardEventDetail>),
+    );
     this.listen(wizard, 'back', () => this.#onBack());
 
     const status = document.createElement('p');
@@ -307,9 +310,12 @@ export class BpPublishHome extends BaseElement {
     truckLabel.textContent = 'Camión';
     const truckSelect = document.createElement('bp-select-search') as BpSelectSearch;
     truckSelect.setAttribute('label', 'Camión');
-    truckSelect.setAttribute('options', JSON.stringify(
-      orderedTrucks(this.#context).map((truck) => ({ value: truck.id, label: truck.label })),
-    ));
+    truckSelect.setAttribute(
+      'options',
+      JSON.stringify(
+        orderedTrucks(this.#context).map((truck) => ({ value: truck.id, label: truck.label })),
+      ),
+    );
     if (draft.truckId !== null) truckSelect.value = draft.truckId;
     const truckError = document.createElement('p');
     truckError.className = 'field-error';
@@ -347,9 +353,12 @@ export class BpPublishHome extends BaseElement {
       clientLabel.textContent = 'Cliente';
       const clientSelect = document.createElement('bp-select-search') as BpSelectSearch;
       clientSelect.setAttribute('label', 'Cliente');
-      clientSelect.setAttribute('options', JSON.stringify(
-        (this.#context.clients ?? []).map((client) => ({ value: client.id, label: client.name })),
-      ));
+      clientSelect.setAttribute(
+        'options',
+        JSON.stringify(
+          (this.#context.clients ?? []).map((client) => ({ value: client.id, label: client.name })),
+        ),
+      );
       if (draft.clientId !== null) clientSelect.value = draft.clientId;
       clientSelect.dataset.role = 'client';
       const clientError = document.createElement('p');
@@ -383,9 +392,10 @@ export class BpPublishHome extends BaseElement {
     this.listen(add, 'click', () => {
       const storeValue = storeSelect.value;
       const types = picker.types;
-      const errors = storeValue === '' || types.length === 0
-        ? { stops: 'Elige la tienda y al menos un tipo de carga.' }
-        : {};
+      const errors =
+        storeValue === '' || types.length === 0
+          ? { stops: 'Elige la tienda y al menos un tipo de carga.' }
+          : {};
       this.#clearFieldErrors();
       if ('stops' in errors && errors.stops !== undefined) {
         this.#setFieldError('stops', errors.stops);
@@ -415,7 +425,8 @@ export class BpPublishHome extends BaseElement {
     list.replaceChildren();
     for (const [index, stop] of this.#draftOrDefault().stops.entries()) {
       const item = document.createElement('li');
-      const label = this.#stores.find((store) => store.value === stop.storeId)?.label ?? stop.storeId;
+      const label =
+        this.#stores.find((store) => store.value === stop.storeId)?.label ?? stop.storeId;
       item.textContent = `${label} · ${stop.types.join(' ')}`;
       const remove = document.createElement('button');
       remove.type = 'button';
@@ -456,8 +467,10 @@ export class BpPublishHome extends BaseElement {
 
   #readStepStops(): void {
     const draft = this.#draftOrDefault();
-    const client = this.#wizard().querySelector<BpSelectSearch>('bp-select-search[data-role="client"]');
-    this.#draft = { ...draft, clientId: client === null ? draft.clientId : (client.value || null) };
+    const client = this.#wizard().querySelector<BpSelectSearch>(
+      'bp-select-search[data-role="client"]',
+    );
+    this.#draft = { ...draft, clientId: client === null ? draft.clientId : client.value || null };
   }
 
   #openWizard(): void {
@@ -557,9 +570,8 @@ export class BpPublishHome extends BaseElement {
   async #closeTrip(): Promise<void> {
     if (this.#openTrip === null) return;
     const kmEndInput = this.querySelector<HTMLInputElement>('input.close-km');
-    const kmEnd = kmEndInput?.value === undefined || kmEndInput.value === ''
-      ? null
-      : Number(kmEndInput.value);
+    const kmEnd =
+      kmEndInput?.value === undefined || kmEndInput.value === '' ? null : Number(kmEndInput.value);
     this.#clearFieldErrors();
     const error = validateKmEnd(kmEnd, this.#openTrip.kmStart);
     if (error !== null) {
@@ -641,11 +653,15 @@ export class BpPublishHome extends BaseElement {
     switch (flush?.kind) {
       case 'flushed':
         if (flush.conflicts.length > 0) {
-          this.#say(`Viaje abierto, pero el servidor avisó de un conflicto: ${flush.conflicts[0]?.detail ?? 'conflicto de versión'}.`);
+          this.#say(
+            `Viaje abierto, pero el servidor avisó de un conflicto: ${flush.conflicts[0]?.detail ?? 'conflicto de versión'}.`,
+          );
           return;
         }
         if (flush.rejected.length > 0) {
-          this.#say(`Viaje abierto en cola, pero el servidor rechazó el envío: ${flush.rejected[0]?.detail ?? 'motivo desconocido'}.`);
+          this.#say(
+            `Viaje abierto en cola, pero el servidor rechazó el envío: ${flush.rejected[0]?.detail ?? 'motivo desconocido'}.`,
+          );
           return;
         }
         this.#say('Viaje abierto y enviado.');

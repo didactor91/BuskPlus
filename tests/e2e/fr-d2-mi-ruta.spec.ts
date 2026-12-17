@@ -148,8 +148,9 @@ test.describe('FR-D2 · Mi Ruta', () => {
 
     await switcher.locator('button.chip', { hasText: 'Viaje 1' }).click();
     await expect(editor(page).locator('li.stop[data-store-id="28"]')).toHaveCount(1);
-    await expect(
-      switcher.locator('button.chip', { hasText: 'Viaje 1' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(switcher.locator('button.chip', { hasText: 'Viaje 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 });

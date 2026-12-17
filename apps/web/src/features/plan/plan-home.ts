@@ -35,7 +35,6 @@ export class BpPlanHome extends BaseElement {
     return TAG;
   }
 
-
   override connectedCallback(): void {
     if (!this.querySelector(':scope > style')) {
       const style = document.createElement('style');
@@ -79,7 +78,8 @@ export class BpPlanHome extends BaseElement {
     const status = this.querySelector('[data-plan-message]');
     const trip: RouteTrip | null = this.#routeStore.activeTrip();
     if (trip === null) {
-      if (status !== null) status.textContent = 'No hay ningún viaje activo en Mi Ruta para guardar.';
+      if (status !== null)
+        status.textContent = 'No hay ningún viaje activo en Mi Ruta para guardar.';
       return;
     }
     this.#planStore.addTemplate(trip, detail.day, detail.shift);
@@ -108,7 +108,12 @@ export class BpPlanHome extends BaseElement {
         kind: entry.kind,
         kmStart: active.kmStart,
         kmEnd: null,
-        stops: entry.stops.map((stop) => ({ storeId: stop.storeId, types: [...stop.types], carts: 0, done: false })),
+        stops: entry.stops.map((stop) => ({
+          storeId: stop.storeId,
+          types: [...stop.types],
+          carts: 0,
+          done: false,
+        })),
       };
       this.#routeStore.setTrip(loaded);
     }

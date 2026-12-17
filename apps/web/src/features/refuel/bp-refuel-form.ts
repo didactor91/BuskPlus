@@ -74,9 +74,10 @@ export class BpRefuelForm extends BaseElement {
   set trucks(options: readonly TruckOption[]) {
     const select = this.querySelector<BpSelectSearch>('bp-select-search[data-role="truck"]');
     if (select === null) return;
-    select.setAttribute('options', JSON.stringify(
-      options.map((truck) => ({ value: truck.id, label: truck.label })),
-    ));
+    select.setAttribute(
+      'options',
+      JSON.stringify(options.map((truck) => ({ value: truck.id, label: truck.label }))),
+    );
     if (options.length > 0 && select.value === '') {
       const first = options[0];
       if (first !== undefined) select.value = first.id;

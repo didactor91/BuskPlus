@@ -45,9 +45,7 @@ test.describe('FR-D1 · Tiendas', () => {
     // Sin resultados: estado vacío con el texto de la consulta.
     await searchAndCount(page, 'zzz');
     await expect(page.locator('bp-store-list .count')).toHaveText('0 resultados');
-    await expect(page.locator('bp-store-list .empty')).toHaveText(
-      'Sin resultados para «zzz»',
-    );
+    await expect(page.locator('bp-store-list .empty')).toHaveText('Sin resultados para «zzz»');
 
     // Borrar devuelve el catálogo completo (93 tiendas).
     const clear = page.getByRole('button', { name: 'Borrar búsqueda' });
@@ -66,17 +64,11 @@ test.describe('FR-D1 · Tiendas', () => {
       'href',
       /(?:www\.google\.com\/maps|maps\.apple\.com)/,
     );
-    await expect(card.locator('a.map')).toHaveAttribute(
-      'href',
-      /41\.518087(?:%2C|,)0\.867548/,
-    );
+    await expect(card.locator('a.map')).toHaveAttribute('href', /41\.518087(?:%2C|,)0\.867548/);
 
     // Otra tienda, otra URL: se comprueban hrefs sin navegar.
     await searchAndCount(page, '19');
     await expect(page).toHaveURL(/\/$/);
-    await expect(visibleStoreCard(page).locator('a.call')).toHaveAttribute(
-      'href',
-      'tel:977368220',
-    );
+    await expect(visibleStoreCard(page).locator('a.call')).toHaveAttribute('href', 'tel:977368220');
   });
 });

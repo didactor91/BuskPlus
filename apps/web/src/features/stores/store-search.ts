@@ -32,10 +32,7 @@ const indexStore = (store: StaticStore): IndexedStore => {
 const isNumeric = (token: string): boolean => /^[0-9]+$/.test(token);
 
 const matchesToken = (entry: IndexedStore, token: string): boolean => {
-  const idMatch =
-    entry.idNorm === token ||
-    entry.idNum === token ||
-    entry.idNorm.startsWith(token);
+  const idMatch = entry.idNorm === token || entry.idNum === token || entry.idNorm.startsWith(token);
   // Numeric tokens only search the ID so address digits (street numbers,
   // postal codes) never pollute results; text tokens search ID, name and
   // address (which carries the city).

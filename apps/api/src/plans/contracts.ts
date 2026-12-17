@@ -11,28 +11,34 @@ import { loadTypeSchema, shiftSchema, tripKindSchema, weekdaySchema } from '@bus
 
 const nameMax = z.string().min(1).max(120);
 
-export const planStopInputSchema = z.object({
-  storeId: z.uuid(),
-  types: z.array(loadTypeSchema).max(5).default([]),
-}).strict();
+export const planStopInputSchema = z
+  .object({
+    storeId: z.uuid(),
+    types: z.array(loadTypeSchema).max(5).default([]),
+  })
+  .strict();
 export type PlanStopInput = z.infer<typeof planStopInputSchema>;
 
-export const planTripInputSchema = z.object({
-  weekday: weekdaySchema,
-  shift: shiftSchema,
-  kind: tripKindSchema.default('ruta'),
-  loadLabel: z.string().min(1).max(100).nullable().default(null),
-  stops: z.array(planStopInputSchema).max(200).default([]),
-}).strict();
+export const planTripInputSchema = z
+  .object({
+    weekday: weekdaySchema,
+    shift: shiftSchema,
+    kind: tripKindSchema.default('ruta'),
+    loadLabel: z.string().min(1).max(100).nullable().default(null),
+    stops: z.array(planStopInputSchema).max(200).default([]),
+  })
+  .strict();
 export type PlanTripInput = z.infer<typeof planTripInputSchema>;
 
-export const createTemplateInputSchema = z.object({
-  clientId: z.uuid(),
-  truckId: z.uuid().nullable().default(null),
-  name: nameMax,
-  routeNo: z.number().int().min(0).nullable().default(null),
-  trips: z.array(planTripInputSchema).max(500).default([]),
-}).strict();
+export const createTemplateInputSchema = z
+  .object({
+    clientId: z.uuid(),
+    truckId: z.uuid().nullable().default(null),
+    name: nameMax,
+    routeNo: z.number().int().min(0).nullable().default(null),
+    trips: z.array(planTripInputSchema).max(500).default([]),
+  })
+  .strict();
 export type CreateTemplateInput = z.infer<typeof createTemplateInputSchema>;
 
 /** PATCH: absent fields stay unchanged; `trips`, when present, replaces all. */

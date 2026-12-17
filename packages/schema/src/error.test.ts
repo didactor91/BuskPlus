@@ -18,7 +18,10 @@ describe('appErrorSchema', () => {
   });
 
   it('preserves RFC 9457 extension members', () => {
-    const parsed = appErrorSchema.parse({ ...validAppError, invalidParams: [{ field: 'shopCode' }] });
+    const parsed = appErrorSchema.parse({
+      ...validAppError,
+      invalidParams: [{ field: 'shopCode' }],
+    });
     expect(parsed.invalidParams).toEqual([{ field: 'shopCode' }]);
   });
 
@@ -67,7 +70,11 @@ describe('problemSchema (RFC 9457 base document)', () => {
   });
 
   it('keeps unknown extension members', () => {
-    const parsed = problemSchema.parse({ title: 'Conflict', status: 409, code: 'version_conflict' });
+    const parsed = problemSchema.parse({
+      title: 'Conflict',
+      status: 409,
+      code: 'version_conflict',
+    });
     expect(parsed.code).toBe('version_conflict');
   });
 });

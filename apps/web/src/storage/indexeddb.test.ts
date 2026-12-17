@@ -13,8 +13,9 @@ const validate = (raw: unknown): Snapshot | null => {
   return typeof value === 'string' ? { value } : null;
 };
 
-const makeAdapter = (store: 'trips' | 'plans' | 'settings' | 'outbox'): PersistenceAdapter<Snapshot> =>
-  indexedDbAdapter<Snapshot>({ store, key: 'state', validate });
+const makeAdapter = (
+  store: 'trips' | 'plans' | 'settings' | 'outbox',
+): PersistenceAdapter<Snapshot> => indexedDbAdapter<Snapshot>({ store, key: 'state', validate });
 
 describe('indexedDbAdapter', () => {
   it('saves and loads a snapshot for every object store of TDD §5.3', async () => {
@@ -33,7 +34,11 @@ describe('indexedDbAdapter', () => {
 
   it('falls back to null when the persisted value fails validation', async () => {
     await idbClear('plans');
-    const rejecting = indexedDbAdapter<Snapshot>({ store: 'plans', key: 'state', validate: () => null });
+    const rejecting = indexedDbAdapter<Snapshot>({
+      store: 'plans',
+      key: 'state',
+      validate: () => null,
+    });
     await rejecting.save({ value: 'ok' });
     expect(await rejecting.load()).toBeNull();
   });

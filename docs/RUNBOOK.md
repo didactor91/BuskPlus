@@ -10,15 +10,15 @@ Referencias: RFC §5.1 (arquitectura), TDD §5.4 (presupuestos), §8 (API), §9
 
 ## 1. Piezas
 
-| Pieza | Fichero | Rol |
-|---|---|---|
-| Compose | `infra/docker-compose.yml` | `db` (postgres:16, volumen persistente `buskplu_db-data`), `migrate` (one-shot), `api`, `caddy` (perfil `standalone`) |
-| Override modo B | `infra/docker-compose.alongside.yml` | añade la API a la red del proxy existente con el alias estable `buskplu-api`; nuestro Caddy no arranca |
-| Imagen API | `infra/Dockerfile.api` | multi-stage: build tsup del monorepo, runtime node 22 slim, usuario no root |
-| CLI migraciones | `infra/api/migrate-cli.ts` | ejecuta migraciones y semillas idempotentes antes de arrancar la API |
-| Caddy | `infra/caddy/Caddyfile` + `infra/caddy/sites/*.caddy` | TLS automático, estáticos, proxy `/api`, cabeceras (TDD §9) |
-| Ejemplos multi-sitio (T-031) | `infra/caddy/sites/buskplu-admin.caddy.example`, `infra/caddy/integrations/other-caddy-buskplu.caddy.example` | segundo sitio/subdominio y snippet listo para el Caddy del otro proyecto (§10) |
-| Despliegue CI | `.github/workflows/deploy.yml` | build + push GHCR + SSH (`pull && up -d`), rollback por etiqueta |
+| Pieza                        | Fichero                                                                                                       | Rol                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Compose                      | `infra/docker-compose.yml`                                                                                    | `db` (postgres:16, volumen persistente `buskplu_db-data`), `migrate` (one-shot), `api`, `caddy` (perfil `standalone`) |
+| Override modo B              | `infra/docker-compose.alongside.yml`                                                                          | añade la API a la red del proxy existente con el alias estable `buskplu-api`; nuestro Caddy no arranca                |
+| Imagen API                   | `infra/Dockerfile.api`                                                                                        | multi-stage: build tsup del monorepo, runtime node 22 slim, usuario no root                                           |
+| CLI migraciones              | `infra/api/migrate-cli.ts`                                                                                    | ejecuta migraciones y semillas idempotentes antes de arrancar la API                                                  |
+| Caddy                        | `infra/caddy/Caddyfile` + `infra/caddy/sites/*.caddy`                                                         | TLS automático, estáticos, proxy `/api`, cabeceras (TDD §9)                                                           |
+| Ejemplos multi-sitio (T-031) | `infra/caddy/sites/buskplu-admin.caddy.example`, `infra/caddy/integrations/other-caddy-buskplu.caddy.example` | segundo sitio/subdominio y snippet listo para el Caddy del otro proyecto (§10)                                        |
+| Despliegue CI                | `.github/workflows/deploy.yml`                                                                                | build + push GHCR + SSH (`pull && up -d`), rollback por etiqueta                                                      |
 
 **Cómo llegan los estáticos de la web**: no se hornean en ninguna imagen. El
 workflow los construye con Vite (`apps/web/dist`), los sube como artefacto y
@@ -83,12 +83,12 @@ Redes de seguridad añadidas para que ningún paso «pase en silencio»:
 
 ## 4. Modos: Caddy propio vs proxy existente (S3)
 
-| | Modo A · standalone | Modo B · alongside |
-|---|---|---|
-| Quién posee 80/443 | nuestro Caddy | el proxy del otro proyecto |
-| Arranque | `docker compose up -d` con `COMPOSE_PROFILES=standalone` en `.env` | `docker compose up -d` con `COMPOSE_FILE=docker-compose.yml:docker-compose.alongside.yml` y `PROXY_NETWORK=<red>` en `.env` |
-| Caddy propio | arranca (perfil `standalone`) | **no arranca** (el perfil está desactivado) |
-| La API es alcanzable | internamente: `api:3000`; host: `127.0.0.1:API_LOCAL_PORT` | por el proxy del otro proyecto: `http://api:3000` (red compartida) o `http://127.0.0.1:API_LOCAL_PORT` |
+|                      | Modo A · standalone                                                | Modo B · alongside                                                                                                          |
+| -------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Quién posee 80/443   | nuestro Caddy                                                      | el proxy del otro proyecto                                                                                                  |
+| Arranque             | `docker compose up -d` con `COMPOSE_PROFILES=standalone` en `.env` | `docker compose up -d` con `COMPOSE_FILE=docker-compose.yml:docker-compose.alongside.yml` y `PROXY_NETWORK=<red>` en `.env` |
+| Caddy propio         | arranca (perfil `standalone`)                                      | **no arranca** (el perfil está desactivado)                                                                                 |
+| La API es alcanzable | internamente: `api:3000`; host: `127.0.0.1:API_LOCAL_PORT`         | por el proxy del otro proyecto: `http://api:3000` (red compartida) o `http://127.0.0.1:API_LOCAL_PORT`                      |
 
 - **Conflicto de puertos nunca silencioso**: si otro proyecto ya usa 80/443 y
   se fuerza el modo A, `docker compose up` falla con
@@ -97,13 +97,13 @@ Redes de seguridad añadidas para que ningún paso «pase en silencio»:
   actual, p. ej., otro stack con Caddy ya publica 80/443: ahí el modo correcto
   es el B, o no publicar nada.)
 - **Modo B, dos formas de alcanzar la API** desde el proxy del otro proyecto:
-  1. *Red compartida* (recomendada): `PROXY_NETWORK` con el nombre de la red
+  1. _Red compartida_ (recomendada): `PROXY_NETWORK` con el nombre de la red
      del otro proxy (`docker network ls`) y `docker network inspect` para
      confirmar. Nuestro contenedor `api` se une a esa red y el otro Caddy la
      proxifica a `http://api:3000` con el `Host` del dominio. Como el proxy
      ajeno es quien termina TLS y añade cabeceras, T-031 define el bloque de
      sitio equivalente con las mismas cabeceras del §9.
-  2. *Loopback del host*: sin red compartida, el otro Caddy proxifica a
+  2. _Loopback del host_: sin red compartida, el otro Caddy proxifica a
      `http://127.0.0.1:API_LOCAL_PORT`. Aislamiento máximo, un salto más.
 - T-031 (multi-dominio/subdominio) se construye sobre la estructura §10; el
   override añade además el alias estable `buskplu-api` en la red compartida
@@ -241,7 +241,7 @@ semillas reales: `SELECT count(*) FROM stores` = 93).
 
 - **TLS 1.3 + HSTS + redirección HTTP→HTTPS**: automático por el sitio de
   Caddy (`tls { protocols tls1.3 }`); HSTS `max-age=31536000;
-  includeSubDomains; preload` (TDD §9).
+includeSubDomains; preload` (TDD §9).
 - **Cabeceras** (TDD §9): CSP estricta sin `unsafe-inline` (los bundles son
   ficheros externos; los componentes usan constructable stylesheets),
   `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `-Server`.
@@ -266,10 +266,10 @@ fichero autónomo con el dominio por entorno (`{$VAR}`, nunca hardcodeado).
 Regla simple: **un dominio = un fichero en `sites/` + una variable en
 `infra/.env`**. Ejemplos incluidos:
 
-| Ejemplo | Qué demuestra |
-|---|---|
-| `sites/buskplu.caddy.example` | sitio principal (PWA + `/api`) |
-| `sites/buskplu-admin.caddy.example` | segundo sitio/subdominio servido por el mismo Caddy |
+| Ejemplo                                          | Qué demuestra                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------- |
+| `sites/buskplu.caddy.example`                    | sitio principal (PWA + `/api`)                                |
+| `sites/buskplu-admin.caddy.example`              | segundo sitio/subdominio servido por el mismo Caddy           |
 | `integrations/other-caddy-buskplu.caddy.example` | snippet listo para el Caddy del OTRO proyecto (modo B, §10.4) |
 
 ### 10.1 Añadir un dominio o subdominio (modo A)
@@ -277,7 +277,7 @@ Regla simple: **un dominio = un fichero en `sites/` + una variable en
 1. **DNS**: registro A/AAAA del nuevo nombre → IP del servidor
    (`dig +short <dominio>`).
 2. **Fichero de sitio**: `cp caddy/sites/buskplu.caddy.example
-   caddy/sites/<nombre>.caddy` (o el de admin) y adaptar; el dominio va como
+caddy/sites/<nombre>.caddy` (o el de admin) y adaptar; el dominio va como
    `{$NUEVA_VAR}`.
 3. **Variable**: `NUEVA_VAR=<dominio real>` en `infra/.env`.
 4. **Validar sin tocar tráfico**:
@@ -295,8 +295,8 @@ Regla simple: **un dominio = un fichero en `sites/` + una variable en
      en el entorno del proceso: recrear primero el contenedor
      (`docker compose up -d caddy`; breve ventana, los certificados
      persisten en `caddy-data`).
-   Un `{$VAR}` sin definir se expande a vacío y la configuración no compila:
-   el fallo es ruidoso, nunca un dominio vacío silencioso.
+     Un `{$VAR}` sin definir se expande a vacío y la configuración no compila:
+     el fallo es ruidoso, nunca un dominio vacío silencioso.
 6. **Verificar**: `curl -I https://<dominio>` (TLS + cabeceras TDD §9).
 
 ### 10.2 DNS y ACME

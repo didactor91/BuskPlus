@@ -54,7 +54,9 @@ describe('bp-ruta-view · driver context', () => {
 
     view.querySelector<HTMLButtonElement>('[data-entry="publish"]')?.click();
     await waitFor(() => view.querySelector('bp-publish-home') !== null);
-    const publish = view.querySelector('bp-publish-home') as HTMLElement & { context: ContextShape };
+    const publish = view.querySelector('bp-publish-home') as HTMLElement & {
+      context: ContextShape;
+    };
     await waitFor(() => (publish.context.trucks?.length ?? 0) > 0);
     expect(publish.context.trucks?.[0]?.id).toBe('t1');
     expect(publish.context.clients?.[0]?.id).toBe('c1');

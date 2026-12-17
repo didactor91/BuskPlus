@@ -34,8 +34,18 @@ beforeAll(async () => {
   h = await startAuthHarness();
   app = makeAuthApp(h);
 
-  await seedUser(h.sql, h.config, { email: 'admin@example.com', password: 'pw-admin', role: 'admin', name: 'Admin' });
-  await seedUser(h.sql, h.config, { email: 'driver@example.com', password: 'pw-driver', role: 'driver', name: 'Driver' });
+  await seedUser(h.sql, h.config, {
+    email: 'admin@example.com',
+    password: 'pw-admin',
+    role: 'admin',
+    name: 'Admin',
+  });
+  await seedUser(h.sql, h.config, {
+    email: 'driver@example.com',
+    password: 'pw-driver',
+    role: 'driver',
+    name: 'Driver',
+  });
 
   adminCookie = await loginCookie(app, 'admin@example.com', 'pw-admin');
   driverCookie = await loginCookie(app, 'driver@example.com', 'pw-driver');
@@ -72,7 +82,9 @@ function get(url: string, cookie: string): Promise<InjectResult> {
 }
 
 async function auditsOf(entityId: string): Promise<readonly { action: string }[]> {
-  return h.sql<{ action: string }[]>`SELECT action FROM audit_log WHERE entity = 'user' AND entity_id = ${entityId} ORDER BY id`;
+  return h.sql<
+    { action: string }[]
+  >`SELECT action FROM audit_log WHERE entity = 'user' AND entity_id = ${entityId} ORDER BY id`;
 }
 
 interface UserDto {
@@ -98,13 +110,17 @@ function userPayload(overrides: Record<string, unknown> = {}): Record<string, un
   };
 }
 
-async function createUser(overrides: Record<string, unknown> = {}): Promise<{ status: number; body: UserDto }> {
+async function createUser(
+  overrides: Record<string, unknown> = {},
+): Promise<{ status: number; body: UserDto }> {
   const response = await post('/api/v1/users', adminCookie, userPayload(overrides));
   return { status: response.statusCode, body: response.json() as UserDto };
 }
 
 async function userClientsOf(userId: string): Promise<readonly string[]> {
-  const rows = await h.sql<{ client_id: string }[]>`SELECT client_id FROM user_clients WHERE user_id = ${userId} ORDER BY client_id`;
+  const rows = await h.sql<
+    { client_id: string }[]
+  >`SELECT client_id FROM user_clients WHERE user_id = ${userId} ORDER BY client_id`;
   return rows.map((row) => row.client_id);
 }
 
@@ -129,13 +145,15 @@ describe('POST /users (admin) — argon2id, encrypted fields, blind index', () =
     expect(JSON.stringify(body)).not.toContain('password');
     expect(JSON.stringify(body)).not.toContain('password_hash');
 
-    const rows = await h.sql<{
-      password_hash: string;
-      email_enc: Buffer;
-      email_bidx: Buffer;
-      phone_enc: Buffer | null;
-      dni_enc: Buffer | null;
-    }[]>`SELECT password_hash, email_enc, email_bidx, phone_enc, dni_enc FROM users WHERE id = ${body.id}`;
+    const rows = await h.sql<
+      {
+        password_hash: string;
+        email_enc: Buffer;
+        email_bidx: Buffer;
+        phone_enc: Buffer | null;
+        dni_enc: Buffer | null;
+      }[]
+    >`SELECT password_hash, email_enc, email_bidx, phone_enc, dni_enc FROM users WHERE id = ${body.id}`;
     const row = first(rows);
 
     expect(row.password_hash.startsWith('$argon2id$')).toBe(true);
@@ -209,7 +227,12 @@ describe('GET /api/v1/admin/users (admin list, T-210)', () => {
     expect(body.total).toBeGreaterThanOrEqual(1);
     const listed = body.items.find((user) => user.email === 'list-me@example.com');
     expect(listed).toBeDefined();
-    expect(listed).toMatchObject({ name: 'List Me', phone: '600111222', role: 'driver', active: true });
+    expect(listed).toMatchObject({
+      name: 'List Me',
+      phone: '600111222',
+      role: 'driver',
+      active: true,
+    });
 
     // The serialized body never carries the password hash or raw ciphertext.
     expect(response.body).not.toContain('password_hash');
@@ -262,12 +285,16 @@ describe('user_clients assignment', () => {
     expect([...body.clientIds].sort()).toEqual([clientA.id, clientB.id].sort());
     expect(await userClientsOf(body.id)).toEqual([clientA.id, clientB.id].sort());
 
-    const replaced = await patch(`/api/v1/users/${body.id}`, adminCookie, { clientIds: [clientB.id] });
+    const replaced = await patch(`/api/v1/users/${body.id}`, adminCookie, {
+      clientIds: [clientB.id],
+    });
     expect(replaced.statusCode).toBe(200);
     expect(replaced.json()).toMatchObject({ clientIds: [clientB.id] });
     expect(await userClientsOf(body.id)).toEqual([clientB.id]);
 
-    const unknown = await patch(`/api/v1/users/${body.id}`, adminCookie, { clientIds: [crypto.randomUUID()] });
+    const unknown = await patch(`/api/v1/users/${body.id}`, adminCookie, {
+      clientIds: [crypto.randomUUID()],
+    });
     expect(unknown.statusCode).toBe(400);
   });
 });
@@ -278,7 +305,10 @@ describe('PATCH/DELETE /users/:id (admin)', () => {
   it('re-encrypts the email on change so the blind index follows', async () => {
     const { body } = await createUser({ email: 'before@example.com', password: 'password-3' });
 
-    const patched = await patch(`/api/v1/users/${body.id}`, adminCookie, { email: 'after@example.com', name: 'Renamed' });
+    const patched = await patch(`/api/v1/users/${body.id}`, adminCookie, {
+      email: 'after@example.com',
+      name: 'Renamed',
+    });
     expect(patched.statusCode).toBe(200);
     expect(patched.json()).toMatchObject({ email: 'after@example.com', name: 'Renamed' });
 
@@ -295,7 +325,9 @@ describe('PATCH/DELETE /users/:id (admin)', () => {
   it('re-hashes a changed password with argon2id', async () => {
     const { body } = await createUser({ email: 'pw-change@example.com', password: 'password-4' });
 
-    const patched = await patch(`/api/v1/users/${body.id}`, adminCookie, { password: 'password-5' });
+    const patched = await patch(`/api/v1/users/${body.id}`, adminCookie, {
+      password: 'password-5',
+    });
     expect(patched.statusCode).toBe(200);
 
     await loginCookie(app, 'pw-change@example.com', 'password-5');
@@ -326,12 +358,14 @@ describe('PATCH/DELETE /users/:id (admin)', () => {
 
   it('deletes the user and cascades sessions/user_clients; audits the write', async () => {
     const { body } = await createUser({ email: 'delete-me@example.com', clientIds: [] });
-  const deleted = await del(`/api/v1/users/${body.id}`, adminCookie);
+    const deleted = await del(`/api/v1/users/${body.id}`, adminCookie);
     expect(deleted.statusCode).toBe(204);
     const gone = await del(`/api/v1/users/${body.id}`, adminCookie);
     expect(gone.statusCode).toBe(404);
 
-    const remaining = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM users WHERE id = ${body.id}`;
+    const remaining = await h.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM users WHERE id = ${body.id}`;
     expect(first(remaining).n).toBe(0);
     expect(await userClientsOf(body.id)).toEqual([]);
 
@@ -342,7 +376,9 @@ describe('PATCH/DELETE /users/:id (admin)', () => {
   it('refuses to delete a user referenced by trips with a 409 conflict', async () => {
     const { body } = await createUser({ email: 'delete-blocked@example.com', clientIds: [] });
     const client = first(
-      await h.sql<{ id: string }[]>`INSERT INTO clients (name) VALUES ('DeleteBlockedClient') RETURNING id`,
+      await h.sql<
+        { id: string }[]
+      >`INSERT INTO clients (name) VALUES ('DeleteBlockedClient') RETURNING id`,
     );
     const truck = first(
       await h.sql<{ id: string }[]>`INSERT INTO trucks (plate) VALUES ('9999ZZZ') RETURNING id`,
@@ -354,7 +390,9 @@ describe('PATCH/DELETE /users/:id (admin)', () => {
     expect(blocked.statusCode).toBe(409);
     expect(blocked.json()).toMatchObject({ code: 'USER_IN_USE' });
 
-    const still = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM users WHERE id = ${body.id}`;
+    const still = await h.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM users WHERE id = ${body.id}`;
     expect(first(still).n).toBe(1);
   });
 
@@ -362,7 +400,9 @@ describe('PATCH/DELETE /users/:id (admin)', () => {
     const denied = await post('/api/v1/users', driverCookie, userPayload());
     expect(denied.statusCode).toBe(403);
 
-    const missing = await patch(`/api/v1/users/${crypto.randomUUID()}`, adminCookie, { name: 'Ghost' });
+    const missing = await patch(`/api/v1/users/${crypto.randomUUID()}`, adminCookie, {
+      name: 'Ghost',
+    });
     expect(missing.statusCode).toBe(404);
     expect(missing.json()).toMatchObject({ code: 'NOT_FOUND' });
   });

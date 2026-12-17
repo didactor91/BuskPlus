@@ -39,9 +39,7 @@ test.describe('FR-D3 · Plan semanal', () => {
     await page.locator('bp-plan-week button[data-act="save"]').click();
     await expect(planMessage(page)).toHaveText('Plantilla guardada para Martes · Tarde.');
     await expect(page.locator('bp-plan-week li[data-plan-entry]')).toHaveCount(1);
-    await expect(page.locator('bp-plan-week li[data-plan-entry]').first()).toHaveText(
-      '1. Viaje 1',
-    );
+    await expect(page.locator('bp-plan-week li[data-plan-entry]').first()).toHaveText('1. Viaje 1');
   });
 
   test('carga el día planificado en Mi Ruta como viaje nuevo', async ({ page }) => {
@@ -58,9 +56,7 @@ test.describe('FR-D3 · Plan semanal', () => {
     // Load the planned day back into Mi Ruta in one tap.
     await openRoute(page, '/plan', 'Plan');
     await page.locator('bp-plan-week button[data-act="load"]').click();
-    await expect(planMessage(page)).toHaveText(
-      'Cargados 1 viajes de Martes · Tarde en Mi Ruta.',
-    );
+    await expect(planMessage(page)).toHaveText('Cargados 1 viajes de Martes · Tarde en Mi Ruta.');
 
     await openRoute(page, '/ruta', 'Mi Ruta');
     const editor = page.locator('bp-trip-editor:not([hidden])');
@@ -78,8 +74,6 @@ test.describe('FR-D3 · Plan semanal', () => {
     await openRoute(page, '/plan', 'Plan');
     await selectSlot(page, '6', 'M'); // Sábado · Mañana: sin plantillas
     await page.locator('bp-plan-week button[data-act="load"]').click();
-    await expect(planMessage(page)).toHaveText(
-      'Sin viajes planificados para Sábado · Mañana.',
-    );
+    await expect(planMessage(page)).toHaveText('Sin viajes planificados para Sábado · Mañana.');
   });
 });

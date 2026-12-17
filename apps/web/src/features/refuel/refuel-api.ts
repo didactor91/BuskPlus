@@ -11,7 +11,12 @@
  * without touching it.
  */
 import type { FetchLike } from '../../api/client.js';
-import { ApiError, ApiNetworkError, parseProblemDocument, type ProblemDocument } from '../../api/errors.js';
+import {
+  ApiError,
+  ApiNetworkError,
+  parseProblemDocument,
+  type ProblemDocument,
+} from '../../api/errors.js';
 import type { RefuelCreated, RefuelInput } from './refuel-model.js';
 
 export interface RefuelApi {

@@ -55,7 +55,11 @@ export type FlushResult =
   | { readonly kind: 'empty' }
   | { readonly kind: 'offline'; readonly retryDelayMs: number }
   | FlushSummary
-  | { readonly kind: 'failed'; readonly error: ApiError | ApiNetworkError; readonly retryDelayMs: number }
+  | {
+      readonly kind: 'failed';
+      readonly error: ApiError | ApiNetworkError;
+      readonly retryDelayMs: number;
+    }
   | { readonly kind: 'busy' };
 
 export interface SyncEngineOptions {
@@ -95,7 +99,8 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   const api = options.api;
   const outbox = options.outbox ?? createOutbox();
   const now = options.now ?? (() => Date.now());
-  const delay = options.delay ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const delay =
+    options.delay ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const baseDelayMs = options.baseDelayMs ?? 1000;
   const maxDelayMs = options.maxDelayMs ?? 60_000;
   const batchSize = options.batchSize ?? 200;
@@ -153,7 +158,8 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         return { kind: 'offline', retryDelayMs };
       }
 
-      const queued = flushOptions?.force === true ? await outbox.records() : await outbox.due(now());
+      const queued =
+        flushOptions?.force === true ? await outbox.records() : await outbox.due(now());
       const batch = queued.slice(0, batchSize);
       if (batch.length === 0) {
         return { kind: 'empty' };
@@ -199,7 +205,9 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
             status: 'conflict',
             ...(result.code !== undefined ? { code: result.code } : {}),
             ...(result.detail !== undefined ? { detail: result.detail } : {}),
-            ...(result.currentVersion !== undefined ? { currentVersion: result.currentVersion } : {}),
+            ...(result.currentVersion !== undefined
+              ? { currentVersion: result.currentVersion }
+              : {}),
           });
           answeredRecords.push(record);
         } else {
@@ -257,10 +265,13 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     flush,
     start: () => {
       stopped = false;
-      const target = options.onlineTarget !== undefined ? options.onlineTarget : defaultOnlineTarget();
+      const target =
+        options.onlineTarget !== undefined ? options.onlineTarget : defaultOnlineTarget();
       if (target === null || onlineTarget !== null) return;
       handleOnline = () => {
-        void flush({ force: true }).then(reportBackground).catch(() => undefined);
+        void flush({ force: true })
+          .then(reportBackground)
+          .catch(() => undefined);
       };
       target.addEventListener('online', handleOnline);
       onlineTarget = target;

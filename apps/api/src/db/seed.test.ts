@@ -61,7 +61,8 @@ describe('seed (client, facility, stores)', () => {
   });
 
   it('keeps the real data of a sample store (S4)', async () => {
-    const rows = await sql()`SELECT s.shop_code, s.name, s.address, s.city, s.lat, s.lng, s.phone, s.opening, s.has_wifi
+    const rows =
+      await sql()`SELECT s.shop_code, s.name, s.address, s.city, s.lat, s.lng, s.phone, s.opening, s.has_wifi
       FROM stores s JOIN clients c ON c.id = s.client_id
       WHERE c.name = 'PlusFresc' AND s.shop_code = '01'`;
     const store = first(rows);

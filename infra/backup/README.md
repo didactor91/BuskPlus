@@ -44,16 +44,16 @@ docker run --rm --network buskplu_backend \
 
 ## Variables de entorno
 
-| Variable | Script | Valor |
-|---|---|---|
-| `AGE_RECIPIENT` | backup.sh | **Obligatoria.** Clave pública `age1…` (o `ssh-ed25519 …`). Una clave privada se rechaza. |
-| `DATABASE_URL` | backup.sh / restore.sh | Conexión destino/origen. Tiene prioridad sobre `PG*`. |
+| Variable                                     | Script                 | Valor                                                                                          |
+| -------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------- |
+| `AGE_RECIPIENT`                              | backup.sh              | **Obligatoria.** Clave pública `age1…` (o `ssh-ed25519 …`). Una clave privada se rechaza.      |
+| `DATABASE_URL`                               | backup.sh / restore.sh | Conexión destino/origen. Tiene prioridad sobre `PG*`.                                          |
 | `PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE` | backup.sh / restore.sh | Conexión alternativa a `DATABASE_URL` (`PGDATABASE` para el dump; en restore + `<target-db>`). |
-| `BACKUP_DIR` | backup.sh | Default `/backups`. |
-| `RETENTION_DAYS` | backup.sh | Default `30`. `0` desactiva el podado. |
-| `PGDUMP_EXTRA_ARGS` | backup.sh | Flags extra de `pg_dump`. Default `--no-owner --no-privileges` (restauración portable). |
-| `AGE_IDENTITY` | restore.sh | **Obligatoria.** Ruta de la clave PRIVADA (fichero `age.key`). |
-| `FORCE` | restore.sh | `1` = autorización explícita del operador para un nombre tipo producción. |
+| `BACKUP_DIR`                                 | backup.sh              | Default `/backups`.                                                                            |
+| `RETENTION_DAYS`                             | backup.sh              | Default `30`. `0` desactiva el podado.                                                         |
+| `PGDUMP_EXTRA_ARGS`                          | backup.sh              | Flags extra de `pg_dump`. Default `--no-owner --no-privileges` (restauración portable).        |
+| `AGE_IDENTITY`                               | restore.sh             | **Obligatoria.** Ruta de la clave PRIVADA (fichero `age.key`).                                 |
+| `FORCE`                                      | restore.sh             | `1` = autorización explícita del operador para un nombre tipo producción.                      |
 
 En `infra/.env` (fuera del repo) añadir:
 

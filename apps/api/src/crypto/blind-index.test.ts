@@ -16,25 +16,27 @@ describe('blindIndex', () => {
 
     const index = blindIndex(value, KEY);
 
-    expect(Buffer.from(index).equals(createHmac('sha256', KEY).update(value, 'utf8').digest())).toBe(
-      true,
-    );
+    expect(
+      Buffer.from(index).equals(createHmac('sha256', KEY).update(value, 'utf8').digest()),
+    ).toBe(true);
   });
 
   it('returns 32 bytes and is deterministic', () => {
     expect(Buffer.from(blindIndex('a@b.es', KEY)).byteLength).toBe(32);
-    expect(Buffer.from(blindIndex('a@b.es', KEY)).equals(Buffer.from(blindIndex('a@b.es', KEY)))).toBe(
-      true,
-    );
+    expect(
+      Buffer.from(blindIndex('a@b.es', KEY)).equals(Buffer.from(blindIndex('a@b.es', KEY))),
+    ).toBe(true);
   });
 
   it('differs for different values and for different keys', () => {
-    expect(Buffer.from(blindIndex('a@b.es', KEY)).equals(Buffer.from(blindIndex('b@b.es', KEY)))).toBe(
-      false,
-    );
-    expect(Buffer.from(blindIndex('a@b.es', KEY)).equals(Buffer.from(blindIndex('a@b.es', randomBytes(32))))).toBe(
-      false,
-    );
+    expect(
+      Buffer.from(blindIndex('a@b.es', KEY)).equals(Buffer.from(blindIndex('b@b.es', KEY))),
+    ).toBe(false);
+    expect(
+      Buffer.from(blindIndex('a@b.es', KEY)).equals(
+        Buffer.from(blindIndex('a@b.es', randomBytes(32))),
+      ),
+    ).toBe(false);
   });
 });
 

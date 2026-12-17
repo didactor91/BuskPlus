@@ -101,7 +101,12 @@ const reloadStub = (): { calls: number; restore: () => void } => {
   window.location.reload = () => {
     calls += 1;
   };
-  return { get calls() { return calls; }, restore: () => (window.location.reload = original) };
+  return {
+    get calls() {
+      return calls;
+    },
+    restore: () => (window.location.reload = original),
+  };
 };
 
 afterEach(() => {

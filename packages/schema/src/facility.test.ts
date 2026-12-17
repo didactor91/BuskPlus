@@ -1,5 +1,11 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { DOCK_KINDS, dockKindSchema, facilitySchema, type DockCode, type Facility } from './facility';
+import {
+  DOCK_KINDS,
+  dockKindSchema,
+  facilitySchema,
+  type DockCode,
+  type Facility,
+} from './facility';
 
 const CLIENT_ID = '0196a3d1-7b2a-7000-8000-000000000003';
 
@@ -30,12 +36,16 @@ describe('facilitySchema', () => {
 
   it('rejects unknown dock codes', () => {
     expect(
-      facilitySchema.safeParse({ ...validFacility, docks: { ...validFacility.docks, Z: 1 } }).success,
+      facilitySchema.safeParse({ ...validFacility, docks: { ...validFacility.docks, Z: 1 } })
+        .success,
     ).toBe(false);
   });
 
   it('rejects negative or fractional positions', () => {
-    expect(facilitySchema.safeParse({ ...validFacility, docks: { ...validFacility.docks, A: -1 } }).success).toBe(false);
+    expect(
+      facilitySchema.safeParse({ ...validFacility, docks: { ...validFacility.docks, A: -1 } })
+        .success,
+    ).toBe(false);
     expect(facilitySchema.safeParse({ ...validFacility, entry: 160.5 }).success).toBe(false);
     expect(facilitySchema.safeParse({ ...validFacility, entry: -1 }).success).toBe(false);
   });

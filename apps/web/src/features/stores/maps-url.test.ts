@@ -4,7 +4,8 @@ import { isAppleLikePlatform, mapsUrl, telHref } from './maps-url.js';
 describe('maps-url', () => {
   it('builds a Google Maps directions URL off Apple platforms', () => {
     expect(mapsUrl(41.617016, 0.628293, false)).toBe(
-      'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent('41.617016,0.628293'),
+      'https://www.google.com/maps/dir/?api=1&destination=' +
+        encodeURIComponent('41.617016,0.628293'),
     );
   });
 

@@ -23,9 +23,7 @@ try {
   const run = await migrate(sql, {
     dir: process.env.APP_MIGRATIONS_DIR ?? 'migrations',
   });
-  console.log(
-    JSON.stringify({ msg: 'migrate: done', applied: run.applied, skipped: run.skipped }),
-  );
+  console.log(JSON.stringify({ msg: 'migrate: done', applied: run.applied, skipped: run.skipped }));
   if ((process.env.RUN_SEEDS ?? '1') === '1') {
     const result = await seed(sql, { dir: process.env.APP_SEEDS_DIR ?? 'seeds' });
     console.log(JSON.stringify({ msg: 'seed: done', ...result }));

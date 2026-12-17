@@ -24,11 +24,11 @@ services:
   api:
     networks:
       backend:
-        aliases: ["api"]
+        aliases: ['api']
       proxy:
         # DNS estable en la red externa: compose no publica el nombre de
         # servicio en redes external, solo el nombre del contenedor.
-        aliases: ["buskplu-api"]
+        aliases: ['buskplu-api']
 
 networks:
   proxy:

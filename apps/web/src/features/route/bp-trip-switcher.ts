@@ -47,8 +47,11 @@ export class BpTripSwitcher extends BaseElement {
     return TAG;
   }
 
-
-  protected override onAttribute(name: string, _oldValue: string | null, newValue: string | null): void {
+  protected override onAttribute(
+    name: string,
+    _oldValue: string | null,
+    newValue: string | null,
+  ): void {
     if (name === 'trips') {
       this.#trips = newValue === null ? [] : this.#parseTrips(newValue);
       if (this.#active !== null && !this.#trips.some((trip) => trip.id === this.#active)) {
@@ -97,9 +100,8 @@ export class BpTripSwitcher extends BaseElement {
     group.setAttribute('role', 'group');
     group.setAttribute('aria-label', 'Viajes');
     this.listen(group, 'click', (event) => {
-      const target = event.target instanceof Element
-        ? event.target.closest<HTMLElement>('button.chip')
-        : null;
+      const target =
+        event.target instanceof Element ? event.target.closest<HTMLElement>('button.chip') : null;
       if (target === null) return;
       const id = target.dataset.id;
       if (id === undefined) return;

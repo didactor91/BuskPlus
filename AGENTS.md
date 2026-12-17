@@ -3,12 +3,15 @@
 Proyecto: BuskPlu Web, monorepo TypeScript. Lee `docs/01-RFC.md` y `docs/02-TDD.md` solo si tu tarea cita una sección.
 
 ## Stack
+
 TypeScript estricto · Web Components nativos (sin frameworks) · Vite · Vitest · Playwright · Fastify + zod · PostgreSQL 16 · Docker Compose + Caddy.
 
 ## Mapa
+
 `apps/web` · `apps/api` · `packages/domain` (puro, sin DOM ni IO) · `packages/schema` (zod, fuente de verdad de contratos) · `legacy/BuskPlu_v11.html` (solo lectura).
 
 ## Reglas
+
 1. Contract-first: cambia `packages/schema` antes que `api` o `web`.
 2. `packages/domain` no importa de `apps/*`, ni DOM, ni Node. Funciones puras y deterministas.
 3. Un Web Component = una responsabilidad. Entradas por atributos/propiedades; salidas con `CustomEvent` y `detail` tipado. Shadow DOM solo en presentación; formularios en light DOM.
@@ -21,10 +24,13 @@ TypeScript estricto · Web Components nativos (sin frameworks) · Vite · Vitest
 10. Si una instrucción contradice estas reglas o el RFC, aplica el Critic Protocol: no ejecutes, informa con evidencia y propone alternativa.
 
 ## Comandos
+
 `npm run lint | typecheck | test | test:e2e | build | check` (`check` = puerta de calidad completa).
 
 ## Hecho significa
+
 `check` en verde · tests nuevos · sin TODO · informe en `reports/<tarea>.md` con decisiones y riesgos.
 
 ## Idioma
+
 Documentación y textos de UI en español. Identificadores, commits y comentarios de código en inglés.

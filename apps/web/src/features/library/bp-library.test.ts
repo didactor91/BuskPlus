@@ -11,10 +11,11 @@ import type {
 
 const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-const items = () => [
-  { id: 'l1', kind: 'route', name: 'Mi Ruta', at: 1_700_000_000_000 },
-  { id: 'l2', kind: 'plan', name: 'Plan semanal', at: 1_700_000_100_000 },
-] as const;
+const items = () =>
+  [
+    { id: 'l1', kind: 'route', name: 'Mi Ruta', at: 1_700_000_000_000 },
+    { id: 'l2', kind: 'plan', name: 'Plan semanal', at: 1_700_000_100_000 },
+  ] as const;
 
 async function makeLibrary(message = ''): Promise<BpLibrary> {
   const el = document.createElement('bp-library') as BpLibrary;
@@ -34,10 +35,18 @@ interface Recording {
 
 function record(el: BpLibrary): Recording {
   const recording: Recording = { saves: [], exports: [], imports: [], deletes: [] };
-  el.addEventListener('save', (e) => recording.saves.push((e as CustomEvent<BpLibrarySaveDetail>).detail));
-  el.addEventListener('export', (e) => recording.exports.push((e as CustomEvent<BpLibraryExportDetail>).detail));
-  el.addEventListener('import', (e) => recording.imports.push((e as CustomEvent<BpLibraryImportDetail>).detail));
-  el.addEventListener('delete', (e) => recording.deletes.push((e as CustomEvent<BpLibraryDeleteDetail>).detail));
+  el.addEventListener('save', (e) =>
+    recording.saves.push((e as CustomEvent<BpLibrarySaveDetail>).detail),
+  );
+  el.addEventListener('export', (e) =>
+    recording.exports.push((e as CustomEvent<BpLibraryExportDetail>).detail),
+  );
+  el.addEventListener('import', (e) =>
+    recording.imports.push((e as CustomEvent<BpLibraryImportDetail>).detail),
+  );
+  el.addEventListener('delete', (e) =>
+    recording.deletes.push((e as CustomEvent<BpLibraryDeleteDetail>).detail),
+  );
   return recording;
 }
 
@@ -99,14 +108,18 @@ describe('bp-library', () => {
     if (input === null) throw new Error('missing import file input');
     el.querySelector<HTMLButtonElement>('[data-act="import"]')?.click();
     expect(r.imports).toEqual([]);
-    const file = new File(['{"app":"buskplu","v":1,"kind":"backup"}'], 'copia.json', { type: 'application/json' });
+    const file = new File(['{"app":"buskplu","v":1,"kind":"backup"}'], 'copia.json', {
+      type: 'application/json',
+    });
     Object.defineProperty(input, 'files', { value: [file] });
     const pass = el.querySelector<HTMLInputElement>('input[data-role="import-pass"]');
     if (pass === null) throw new Error('missing import passphrase input');
     pass.value = 'clave';
     el.querySelector<HTMLButtonElement>('[data-act="import"]')?.click();
     await settled();
-    expect(r.imports).toEqual([{ text: '{"app":"buskplu","v":1,"kind":"backup"}', passphrase: 'clave' }]);
+    expect(r.imports).toEqual([
+      { text: '{"app":"buskplu","v":1,"kind":"backup"}', passphrase: 'clave' },
+    ]);
   });
 
   it('shows the shared status message with role=status', async () => {

@@ -172,11 +172,8 @@ export const tripToPlanInput = (
 });
 
 /** Plans the load of the trip with the pure domain planner. */
-export const planTrip = (
-  trip: RouteTrip,
-  facility: Facility,
-  options: LoadOptions,
-): PlanResult => planLoad(tripToPlanInput(trip, facility, options));
+export const planTrip = (trip: RouteTrip, facility: Facility, options: LoadOptions): PlanResult =>
+  planLoad(tripToPlanInput(trip, facility, options));
 
 /** True when at least one stop contributes carts to a dock. */
 export const hasPlannedCarts = (trip: RouteTrip): boolean =>
@@ -190,7 +187,10 @@ export interface InternalTripCard {
   readonly note: string;
 }
 
-export const internalTripCard = (kind: 'hielo' | 'neveras', facility: Facility): InternalTripCard => {
+export const internalTripCard = (
+  kind: 'hielo' | 'neveras',
+  facility: Facility,
+): InternalTripCard => {
   const trip = kind === 'hielo' ? iceTrip(facility) : neverasTrip(facility);
   return {
     order: trip.order,
@@ -228,11 +228,7 @@ export const describeFacilityMap = (facility: Facility, order: readonly DockCode
 };
 
 /** Loading steps per visited dock: which store carts go into which column. */
-export const orderSteps = (
-  result: PlanResult,
-  trip: RouteTrip | null,
-  ice: boolean,
-): string[] => {
+export const orderSteps = (result: PlanResult, trip: RouteTrip | null, ice: boolean): string[] => {
   const steps: string[] = [];
   const loadedCarts = result.columns.reduce((total, column) => total + column.length, 0);
   for (const dock of result.order) {
@@ -250,14 +246,22 @@ export const orderSteps = (
       );
       continue;
     }
-    const groups = new Map<string, { storeId: string; column: number; stop: number; count: number }>();
+    const groups = new Map<
+      string,
+      { storeId: string; column: number; stop: number; count: number }
+    >();
     result.columns.forEach((column, columnIndex) => {
       for (const cart of column) {
         if (cart.dock !== dock) continue;
         const key = `${cart.storeId}|${columnIndex}`;
         const group = groups.get(key);
         if (group === undefined) {
-          groups.set(key, { storeId: cart.storeId, column: columnIndex, stop: cart.stop, count: 1 });
+          groups.set(key, {
+            storeId: cart.storeId,
+            column: columnIndex,
+            stop: cart.stop,
+            count: 1,
+          });
         } else {
           group.count += 1;
         }

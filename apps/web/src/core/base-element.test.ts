@@ -12,7 +12,11 @@ class EchoElement extends BaseElement {
   log: string[] = [];
   renderCount = 0;
 
-  protected override onAttribute(name: string, oldValue: string | null, value: string | null): void {
+  protected override onAttribute(
+    name: string,
+    oldValue: string | null,
+    value: string | null,
+  ): void {
     this.log.push(`${name}:${oldValue}->${value}`);
   }
 

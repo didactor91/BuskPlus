@@ -77,8 +77,7 @@ export function todayIso(nowMs: number = Date.now()): string {
   return `${day.getFullYear()}-${month}-${date}`;
 }
 
-const isInt = (value: number | null): value is number =>
-  value !== null && Number.isInteger(value);
+const isInt = (value: number | null): value is number => value !== null && Number.isInteger(value);
 
 /** Truck options with the driver default first, then the rest in order. */
 export function orderedTrucks(context: DriverContext): readonly TruckOption[] {
@@ -100,11 +99,10 @@ export function initialDraft(context: DriverContext, nowMs: number = Date.now())
   const trucks = orderedTrucks(context);
   const clients = context.clients ?? [];
   const clientId =
-    context.defaultClientId ??
-    (clients.length === 1 ? (clients[0]?.id ?? null) : null);
+    context.defaultClientId ?? (clients.length === 1 ? (clients[0]?.id ?? null) : null);
   return {
     tripDate: todayIso(nowMs),
-    truckId: context.defaultTruckId ?? (trucks[0]?.id ?? null),
+    truckId: context.defaultTruckId ?? trucks[0]?.id ?? null,
     kmStart: null,
     clientId: clientId ?? null,
     stops: [],

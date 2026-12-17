@@ -56,7 +56,8 @@ describe('bp-store-card', () => {
     await settled();
     const map = query<HTMLAnchorElement>(card, 'a.map');
     expect(map.getAttribute('href')).toBe(
-      'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent('41.617016,0.628293'),
+      'https://www.google.com/maps/dir/?api=1&destination=' +
+        encodeURIComponent('41.617016,0.628293'),
     );
     expect(map.getAttribute('target')).toBe('_blank');
     expect(map.getAttribute('rel')).toContain('noopener');

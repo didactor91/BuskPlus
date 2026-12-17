@@ -6,14 +6,7 @@
  * the initial JS budget — plus the structural validation of the `/sync`
  * response the offline engine branches on.
  */
-import type {
-  LoadType,
-  Shift,
-  Trip,
-  TripKind,
-  TripStop,
-  Weekday,
-} from '@buskplu/schema';
+import type { LoadType, Shift, Trip, TripKind, TripStop, Weekday } from '@buskplu/schema';
 
 export type Role = 'admin' | 'employee' | 'driver';
 
@@ -157,7 +150,11 @@ export interface SyncResponse {
   readonly results: readonly SyncOpResult[];
 }
 
-const SYNC_MUTATION_TYPES: readonly SyncMutationType[] = ['trip.create', 'trip.update', 'trip.close'];
+const SYNC_MUTATION_TYPES: readonly SyncMutationType[] = [
+  'trip.create',
+  'trip.update',
+  'trip.close',
+];
 const SYNC_OP_STATUSES: readonly SyncOpStatus[] = ['applied', 'duplicate', 'conflict', 'rejected'];
 
 const isInteger = (value: unknown): value is number =>
@@ -189,7 +186,9 @@ function parseSyncOpResult(raw: unknown): SyncOpResult | null {
     type,
     status,
     ...(optionalString(doc, 'code') !== undefined ? { code: optionalString(doc, 'code') } : {}),
-    ...(optionalString(doc, 'detail') !== undefined ? { detail: optionalString(doc, 'detail') } : {}),
+    ...(optionalString(doc, 'detail') !== undefined
+      ? { detail: optionalString(doc, 'detail') }
+      : {}),
     ...(version !== undefined ? { version } : {}),
     ...(currentVersion !== undefined ? { currentVersion } : {}),
   };

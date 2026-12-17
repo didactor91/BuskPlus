@@ -120,7 +120,9 @@ describe('distance · properties (TDD §10, fast-check)', () => {
   it('a single-dock order equals entry → dock → entry', () => {
     fc.assert(
       fc.property(facilityArb, dockArb, (facility, dock) => {
-        expect(distance(facility, [dock])).toBe(2 * Math.abs(facility.entry - facility.docks[dock]));
+        expect(distance(facility, [dock])).toBe(
+          2 * Math.abs(facility.entry - facility.docks[dock]),
+        );
       }),
     );
   });

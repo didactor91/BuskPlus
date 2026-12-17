@@ -86,8 +86,16 @@ describe('load-model · stopToPlanStop / tripToPlanInput', () => {
 
   it('passes the facility and the options through to the planner input', () => {
     const routeTrip = trip([stop('28', ['V'], 2), stop('31', ['S', 'V', 'C', 'P'], 5)]);
-    const facility: Facility = { id: 'gen', entry: 10, docks: { D: 0, E: 1, C: 2, G: 3, B: 4, A: 5, F: 6 } };
-    const input = tripToPlanInput(routeTrip, facility, { capacity: 34, withEmpties: false, ice: true });
+    const facility: Facility = {
+      id: 'gen',
+      entry: 10,
+      docks: { D: 0, E: 1, C: 2, G: 3, B: 4, A: 5, F: 6 },
+    };
+    const input = tripToPlanInput(routeTrip, facility, {
+      capacity: 34,
+      withEmpties: false,
+      ice: true,
+    });
     expect(input.facility).toEqual(facility);
     expect(input.capacity).toBe(34);
     expect(input.withEmpties).toBe(false);
@@ -110,7 +118,11 @@ describe('load-model · planTrip', () => {
   });
 
   it('visits only the needed docks before G when there are no empties', () => {
-    const result = planTrip(trip([stop('28', ['V'], 2)]), DEFAULT_FACILITY, defaultLoadOptions(true));
+    const result = planTrip(
+      trip([stop('28', ['V'], 2)]),
+      DEFAULT_FACILITY,
+      defaultLoadOptions(true),
+    );
     expect(result.order).toEqual(['E', 'G']);
     expect(result.meters).toBe(270);
   });
@@ -142,9 +154,9 @@ describe('load-model · validation boundaries', () => {
 
 describe('load-model · alternative texts', () => {
   it('describes the truck columns with counts and empty columns', () => {
-    expect(describeColumns([[cart(1, '28', 'E'), cart(2, '31', 'A')], [cart(1, '19', 'F')], []])).toBe(
-      'Camión visto desde arriba: columna 1, 2 carros; columna 2, 1 carro; columna 3 vacía.',
-    );
+    expect(
+      describeColumns([[cart(1, '28', 'E'), cart(2, '31', 'A')], [cart(1, '19', 'F')], []]),
+    ).toBe('Camión visto desde arriba: columna 1, 2 carros; columna 2, 1 carro; columna 3 vacía.');
   });
 
   it('describes the facility map with dock positions and the visit order', () => {
@@ -185,10 +197,7 @@ describe('load-model · internal trips (RFC FR-D4)', () => {
     const card = internalTripCard('hielo', DEFAULT_FACILITY);
     expect(card.order).toEqual(['C', 'F']);
     expect(card.meters).toBe(780);
-    expect(card.steps).toEqual([
-      'C · Pescado: cargar el hielo',
-      'F · Carne: dejar el hielo',
-    ]);
+    expect(card.steps).toEqual(['C · Pescado: cargar el hielo', 'F · Carne: dejar el hielo']);
     expect(card.note).toContain('no pasa por D');
   });
 });
@@ -205,7 +214,11 @@ describe('load-model · orderSteps', () => {
 
   it('announces the ice actions at C and F when ice is on', () => {
     const routeTrip = trip([stop('28', ['V'], 2)]);
-    const result = planTrip(routeTrip, DEFAULT_FACILITY, { capacity: 30, withEmpties: false, ice: true });
+    const result = planTrip(routeTrip, DEFAULT_FACILITY, {
+      capacity: 30,
+      withEmpties: false,
+      ice: true,
+    });
     const steps = orderSteps(result, routeTrip, true);
     expect(steps.some((step) => step.startsWith('C · Pescado: cargar hielo'))).toBe(true);
     expect(steps.some((step) => step.startsWith('F · Carne: dejar el hielo'))).toBe(true);

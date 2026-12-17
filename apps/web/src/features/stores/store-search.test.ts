@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { STORES } from './stores-data.js';
 import { searchStores, normalizeText } from './store-search.js';
 
-const byId = (shopId: string): ((store: (typeof STORES)[number]) => boolean) =>
-  (store) => store.shopId === shopId;
+const byId =
+  (shopId: string): ((store: (typeof STORES)[number]) => boolean) =>
+  (store) =>
+    store.shopId === shopId;
 
 describe('stores-data', () => {
   it('carries the full legacy catalog: 93 unique shops', () => {

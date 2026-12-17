@@ -27,7 +27,7 @@ services:
       context: ./backup
       dockerfile: Dockerfile.backup
     image: buskplu/backup:local
-    command: ["backup.sh"]
+    command: ['backup.sh']
     env_file:
       - path: .env
         required: false
@@ -42,17 +42,17 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: '10m'
+        max-file: '3'
     networks: [backend]
 
   restore:
-    profiles: ["restore"]
+    profiles: ['restore']
     image: buskplu/backup:local
     build:
       context: ./backup
       dockerfile: Dockerfile.backup
-    command: ["restore.sh"]
+    command: ['restore.sh']
     env_file:
       - path: .env
         required: false
@@ -61,9 +61,9 @@ services:
       # destino va como argumento posicional; DATABASE_URL se vacía para que
       # restore.sh no lo confunda con el argumento (env_file lo carga de .env).
       # restore.sh exige FORCE=1 si parece producción.
-      DATABASE_URL: ""
+      DATABASE_URL: ''
       PGHOST: db
-      PGPORT: "5432"
+      PGPORT: '5432'
       PGUSER: ${POSTGRES_USER:?define POSTGRES_USER in infra/.env}
       PGPASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD in infra/.env}
       AGE_IDENTITY: /keys/identity
@@ -76,8 +76,8 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: '10m'
+        max-file: '3'
     networks: [backend]
 
 networks:

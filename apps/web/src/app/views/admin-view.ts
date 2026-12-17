@@ -8,11 +8,25 @@
  */
 
 import { BaseElement } from '../../core/base-element.js';
-import { createAdminApiClient, ADMIN_ENTITIES, type AdminApiClient, type AdminEntity, type AdminFetchLike } from '../../features/admin/admin-data.js';
-import { ADMIN_ENTITY_DEFS, ADMIN_FETCH_LIMIT, entityDefOf } from '../../features/admin/admin-columns.js';
+import {
+  createAdminApiClient,
+  ADMIN_ENTITIES,
+  type AdminApiClient,
+  type AdminEntity,
+  type AdminFetchLike,
+} from '../../features/admin/admin-data.js';
+import {
+  ADMIN_ENTITY_DEFS,
+  ADMIN_FETCH_LIMIT,
+  entityDefOf,
+} from '../../features/admin/admin-columns.js';
 import '../../features/admin/bp-data-table.js';
 import '../../features/admin/bp-select-search.js';
-import type { BpDataTableCell, BpDataTable, BpDataTableRow } from '../../features/admin/bp-data-table.js';
+import type {
+  BpDataTableCell,
+  BpDataTable,
+  BpDataTableRow,
+} from '../../features/admin/bp-data-table.js';
 import type { BpSelectSearch } from '../../features/admin/bp-select-search.js';
 
 const TAG = 'bp-admin-view';
@@ -63,9 +77,10 @@ export class BpAdminView extends BaseElement {
 
     const selector = document.createElement('bp-select-search') as BpSelectSearch;
     selector.className = 'bp-admin-section';
-    selector.setAttribute('options', JSON.stringify(
-      ADMIN_ENTITY_DEFS.map((def) => ({ value: def.value, label: def.label })),
-    ));
+    selector.setAttribute(
+      'options',
+      JSON.stringify(ADMIN_ENTITY_DEFS.map((def) => ({ value: def.value, label: def.label }))),
+    );
     selector.value = this.#entity;
     this.listen(selector, 'change', (event) => {
       const detail = (event as CustomEvent<{ value: string }>).detail;
@@ -132,14 +147,17 @@ export class BpAdminView extends BaseElement {
     try {
       const page = await this.#client.list(this.#entity, { limit: ADMIN_FETCH_LIMIT });
       if (epoch !== this.#epoch) return;
-      table.rows = page.items.map((item) => toTableCells(item as Readonly<Record<string, unknown>>));
+      table.rows = page.items.map((item) =>
+        toTableCells(item as Readonly<Record<string, unknown>>),
+      );
       if (status) status.textContent = `${page.total} ${def?.label.toLowerCase() ?? 'filas'}`;
     } catch {
       if (epoch !== this.#epoch) return;
       table.rows = [];
       if (error instanceof HTMLElement) {
         error.hidden = false;
-        error.textContent = 'No se pudieron cargar los datos. Comprueba tu sesión e inténtalo de nuevo.';
+        error.textContent =
+          'No se pudieron cargar los datos. Comprueba tu sesión e inténtalo de nuevo.';
       }
       if (status) status.textContent = '';
     }

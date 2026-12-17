@@ -11,16 +11,21 @@
 
 import { distance } from '../facility';
 import { docksFor } from '../parse';
-import { DOCK_CODES, type Cart, type DockCode, type PlanInput, type PlanResult, type StopInput } from '../types';
+import {
+  DOCK_CODES,
+  type Cart,
+  type DockCode,
+  type PlanInput,
+  type PlanResult,
+  type StopInput,
+} from '../types';
 import { simulateDelivery } from './simulate';
 
 /** Columns of the truck (spec §5 rule 3). */
 const COLUMN_COUNT = 3;
 
 /** Docks that can be part of a load route: every dock except D (unload) and G (office). */
-const LOAD_DOCKS: readonly DockCode[] = DOCK_CODES.filter(
-  (dock) => dock !== 'D' && dock !== 'G',
-);
+const LOAD_DOCKS: readonly DockCode[] = DOCK_CODES.filter((dock) => dock !== 'D' && dock !== 'G');
 
 /** A cart to load, before knowing its column (spec §4). */
 interface LoadCart {
@@ -34,7 +39,13 @@ interface LoadCart {
 type Capset = [number, number, number];
 
 /** Lexicographic candidate key (spec §5 rule 6). */
-type CandidateKey = [over: number, blocked: number, emptyMoves: number, meters: number, dockAPosition: number];
+type CandidateKey = [
+  over: number,
+  blocked: number,
+  emptyMoves: number,
+  meters: number,
+  dockAPosition: number,
+];
 
 /** Result of assigning carts to columns with one strategy. */
 interface Assignment {
@@ -71,8 +82,7 @@ function collectCarts(stops: ReadonlyArray<StopInput>): LoadCart[] {
 /** Docks to visit: those with carts, plus C and F when carrying ice (legacy lcalc). */
 function candidateDocks(carts: ReadonlyArray<LoadCart>, ice: boolean): DockCode[] {
   return LOAD_DOCKS.filter(
-    (dock) =>
-      carts.some((cart) => cart.dock === dock) || (ice && (dock === 'C' || dock === 'F')),
+    (dock) => carts.some((cart) => cart.dock === dock) || (ice && (dock === 'C' || dock === 'F')),
   );
 }
 
@@ -95,7 +105,7 @@ function balancedCapsets(total: number, capacity: 30 | 34): Capset[] {
   const seen = new Set<string>();
   const capsets: Capset[] = [];
   for (let rotation = 0; rotation < COLUMN_COUNT; rotation++) {
-    const extra = (k: number): number => (((k - rotation + 3) % 3) < remainder ? 1 : 0);
+    const extra = (k: number): number => ((k - rotation + 3) % 3 < remainder ? 1 : 0);
     const capset: Capset = [base + extra(0), base + extra(1), base + extra(2)];
     const signature = capset.join(',');
     if (!seen.has(signature)) {
@@ -129,7 +139,10 @@ function newColumnState(cap: number): ColumnState {
   return { carts: [], nextStop: Number.POSITIVE_INFINITY, cap };
 }
 
-function stateOf(columns: ReadonlyArray<ColumnState | undefined>, index: number): ColumnState | undefined {
+function stateOf(
+  columns: ReadonlyArray<ColumnState | undefined>,
+  index: number,
+): ColumnState | undefined {
   return columns[index];
 }
 
@@ -148,9 +161,7 @@ function assignSequentially(
   let blocked = 0;
   let over = 0;
   for (const dock of order) {
-    const dockCarts = carts
-      .filter((cart) => cart.dock === dock)
-      .sort((a, b) => b.stop - a.stop);
+    const dockCarts = carts.filter((cart) => cart.dock === dock).sort((a, b) => b.stop - a.stop);
     for (const cart of dockCarts) {
       let chosen = -1;
       for (let k = 0; k < columns.length; k++) {
@@ -235,9 +246,7 @@ function assignByStoreGroups(
 
   let blocked = 0;
   for (const dock of order) {
-    const dockCarts = carts
-      .filter((cart) => cart.dock === dock)
-      .sort((a, b) => b.stop - a.stop);
+    const dockCarts = carts.filter((cart) => cart.dock === dock).sort((a, b) => b.stop - a.stop);
     for (const cart of dockCarts) {
       const index = columnOf.get(cart);
       const column = index === undefined ? undefined : stateOf(columns, index);

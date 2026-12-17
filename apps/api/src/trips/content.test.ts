@@ -54,7 +54,9 @@ function tripDto(
   };
 }
 
-function createCommand(overrides: Partial<Omit<CreateTripCommand, 'stops'>> = {}): CreateTripCommand {
+function createCommand(
+  overrides: Partial<Omit<CreateTripCommand, 'stops'>> = {},
+): CreateTripCommand {
   return {
     id: tripDto().id,
     clientId: CLIENT,
@@ -65,7 +67,17 @@ function createCommand(overrides: Partial<Omit<CreateTripCommand, 'stops'>> = {}
     kind: 'ruta',
     loadLabel: 'Ruta 12',
     kmStart: 120_000,
-    stops: [{ id: randomUUID(), storeId: STORE, types: ['S'], carts: 1, done: false, note: null, docks: {} }],
+    stops: [
+      {
+        id: randomUUID(),
+        storeId: STORE,
+        types: ['S'],
+        carts: 1,
+        done: false,
+        note: null,
+        docks: {},
+      },
+    ],
     ...overrides,
   };
 }
@@ -114,8 +126,18 @@ describe('contentOfTrip / contentOfCommand', () => {
   });
 
   it('commands and trips with the same content are equal (REST↔sync parity)', () => {
-    const stop = { id: randomUUID(), storeId: STORE, types: ['S' as const], carts: 1, done: false, note: null, docks: { A: 6 } };
-    const trip = tripDto({ stops: [{ ...stopDto(), id: stop.id, types: ['S'], carts: 1, docks: { A: 6 } }] });
+    const stop = {
+      id: randomUUID(),
+      storeId: STORE,
+      types: ['S' as const],
+      carts: 1,
+      done: false,
+      note: null,
+      docks: { A: 6 },
+    };
+    const trip = tripDto({
+      stops: [{ ...stopDto(), id: stop.id, types: ['S'], carts: 1, docks: { A: 6 } }],
+    });
     const command = createCommand({ stops: [stop] });
     expect(contentsEqual(contentOfTrip(trip), contentOfCommand(command))).toBe(true);
   });
@@ -164,7 +186,9 @@ describe('mergedContent (absent fields keep the stored value)', () => {
     expect(merged.stops).toHaveLength(1);
     expect(merged.stops[0]).toMatchObject({ docks: [['D', 4]] });
 
-    const kept = mergedContent(tripDto({ stops: [stopDto({ docks: { A: 6 } })] }), { kmStart: 123_000 });
+    const kept = mergedContent(tripDto({ stops: [stopDto({ docks: { A: 6 } })] }), {
+      kmStart: 123_000,
+    });
     expect(kept.stops).toHaveLength(1);
     expect(kept.stops[0]?.docks).toEqual([['A', 6]]);
   });
@@ -188,10 +212,20 @@ describe('contentsEqual', () => {
   it('is exact: the stop list order participates in the comparison', () => {
     const first = stopDto();
     const second = stopDto({ carts: 9, docks: { A: 2, B: 1 } });
-    expect(contentsEqual(contentOfTrip(tripDto({ stops: [first, second] })), contentOfTrip(tripDto({ stops: [second, first] })))).toBe(false);
+    expect(
+      contentsEqual(
+        contentOfTrip(tripDto({ stops: [first, second] })),
+        contentOfTrip(tripDto({ stops: [second, first] })),
+      ),
+    ).toBe(false);
 
     // dock key order inside one stop still does not matter
     const reorderedKeys = tripDto({ stops: [{ ...second, docks: { B: 1, A: 2 } }, first] });
-    expect(contentsEqual(contentOfTrip(tripDto({ stops: [second, first] })), contentOfTrip(reorderedKeys))).toBe(true);
+    expect(
+      contentsEqual(
+        contentOfTrip(tripDto({ stops: [second, first] })),
+        contentOfTrip(reorderedKeys),
+      ),
+    ).toBe(true);
   });
 });

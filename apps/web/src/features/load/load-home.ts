@@ -47,7 +47,6 @@ export class BpLoadHome extends BaseElement {
     return TAG;
   }
 
-
   override connectedCallback(): void {
     if (!this.querySelector(':scope > style')) {
       const style = document.createElement('style');
@@ -166,9 +165,10 @@ export class BpLoadHome extends BaseElement {
     if (map === null) return;
     const active = trip ?? this.#store.activeTrip();
     if (active === null || active.kind === 'carros') return;
-    const order = active.kind === 'neveras'
-      ? internalTripCard('neveras', this.#facility).order
-      : planTrip(active, this.#facility, this.#options).order;
+    const order =
+      active.kind === 'neveras'
+        ? internalTripCard('neveras', this.#facility).order
+        : planTrip(active, this.#facility, this.#options).order;
     map.facility = this.#facility;
     map.order = order;
   }

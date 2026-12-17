@@ -69,7 +69,8 @@ async function makeHome(route: RouteState | null, plan: PlanWeek | null): Promis
   return home;
 }
 
-const libComponent = (home: HTMLElement): BpLibrary => home.querySelector('bp-library') as BpLibrary;
+const libComponent = (home: HTMLElement): BpLibrary =>
+  home.querySelector('bp-library') as BpLibrary;
 
 const messageOf = (home: HTMLElement): string =>
   home.querySelector('[data-library-message]')?.textContent ?? '';
@@ -161,15 +162,23 @@ describe('bp-library-home', () => {
 
     const home = await makeHome(routeState(), emptyPlanWeek());
     libComponent(home).dispatchEvent(
-      new CustomEvent('import', { detail: { text: encrypted, passphrase: 'clave-errónea' }, bubbles: true }),
+      new CustomEvent('import', {
+        detail: { text: encrypted, passphrase: 'clave-errónea' },
+        bubbles: true,
+      }),
     );
     await vi.waitFor(() => {
       expect(messageOf(home)).toContain('Contraseña');
     });
-    expect((JSON.parse(localStorage.getItem(ROUTE_KEY) ?? '{}') as RouteState).trips[0]?.id).toBe('t1');
+    expect((JSON.parse(localStorage.getItem(ROUTE_KEY) ?? '{}') as RouteState).trips[0]?.id).toBe(
+      't1',
+    );
 
     libComponent(home).dispatchEvent(
-      new CustomEvent('import', { detail: { text: encrypted, passphrase: 'clave-correcta' }, bubbles: true }),
+      new CustomEvent('import', {
+        detail: { text: encrypted, passphrase: 'clave-correcta' },
+        bubbles: true,
+      }),
     );
     await vi.waitFor(() => {
       expect(messageOf(home)).toContain('restaurada');

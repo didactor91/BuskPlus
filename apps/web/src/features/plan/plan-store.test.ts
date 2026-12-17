@@ -44,7 +44,15 @@ describe('plan model', () => {
       day: 3,
       shift: 'M',
       t: {
-        '3M': [{ name: 'Carga', load: 'T', note: '', kind: 'ruta', stops: [{ id: '02', types: ['S', 'X'] }] }],
+        '3M': [
+          {
+            name: 'Carga',
+            load: 'T',
+            note: '',
+            kind: 'ruta',
+            stops: [{ id: '02', types: ['S', 'X'] }],
+          },
+        ],
       },
     });
     expect(parsed).toEqual({
@@ -52,7 +60,15 @@ describe('plan model', () => {
       day: 3,
       shift: 'M',
       entries: {
-        '3M': [{ name: 'Carga', load: 'T', note: '', kind: 'ruta', stops: [{ storeId: '02', types: ['S'] }] }],
+        '3M': [
+          {
+            name: 'Carga',
+            load: 'T',
+            note: '',
+            kind: 'ruta',
+            stops: [{ storeId: '02', types: ['S'] }],
+          },
+        ],
       },
     });
   });
@@ -91,7 +107,9 @@ describe('plan store', () => {
     const week = store.get();
     expect(week.day).toBe(2);
     expect(week.shift).toBe('M');
-    expect(week.entries['2M']).toEqual([entry('Martes M', { stops: [{ storeId: '02', types: ['S', 'V'] }] })]);
+    expect(week.entries['2M']).toEqual([
+      entry('Martes M', { stops: [{ storeId: '02', types: ['S', 'V'] }] }),
+    ]);
   });
 
   it('keeps insertion order for several templates of the same slot (positions)', () => {

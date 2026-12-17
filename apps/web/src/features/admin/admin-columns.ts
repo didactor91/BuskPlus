@@ -19,8 +19,7 @@ const yesNo = (value: unknown): string => {
   return '';
 };
 
-const shortDate = (value: unknown): string =>
-  typeof value === 'string' ? value.slice(0, 10) : '';
+const shortDate = (value: unknown): string => (typeof value === 'string' ? value.slice(0, 10) : '');
 
 export const ADMIN_ENTITY_DEFS: readonly AdminEntityDef[] = [
   {

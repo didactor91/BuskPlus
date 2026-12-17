@@ -59,7 +59,9 @@ interface V11Item {
   readonly kind: 'route' | 'plan';
   readonly name: string;
   readonly at: number;
-  readonly data: { readonly trips?: readonly V11Trip[] } | { readonly name?: string; readonly t?: Readonly<Record<string, readonly V11Trip[]>> };
+  readonly data:
+    | { readonly trips?: readonly V11Trip[] }
+    | { readonly name?: string; readonly t?: Readonly<Record<string, readonly V11Trip[]>> };
 }
 
 export interface BackupPayload {
@@ -178,7 +180,15 @@ export const buildBackupPayload = (input: {
 export const buildItemPayload = (
   item: SavedItem,
   at: number = Date.now(),
-): { app: typeof BACKUP_APP; v: number; kind: SavedItem['kind']; id: string; name: string; at: number; data: V11Item['data'] } => ({
+): {
+  app: typeof BACKUP_APP;
+  v: number;
+  kind: SavedItem['kind'];
+  id: string;
+  name: string;
+  at: number;
+  data: V11Item['data'];
+} => ({
   app: BACKUP_APP,
   v: BACKUP_VERSION,
   kind: item.kind,
@@ -190,7 +200,9 @@ export const buildItemPayload = (
 
 /* ---------- import: v11 shapes → typed shapes ---------- */
 
-const stopFromV11 = (value: unknown): { storeId: string; types: LoadType[]; carts: number; done: boolean } | null => {
+const stopFromV11 = (
+  value: unknown,
+): { storeId: string; types: LoadType[]; carts: number; done: boolean } | null => {
   if (!isObject(value)) return null;
   const id = value['id'] ?? value['storeId'];
   if (typeof id !== 'string' || id === '') return null;
@@ -255,7 +267,10 @@ const itemFromV11 = (value: unknown, fallbackAt: number): SavedItem | null => {
   if (kind === 'route') {
     saved = { trips: tripsFromV11(data['trips']) };
   } else {
-    saved = { name: toText(data['name'], 60), entries: entriesFromV11(data['t'] ?? data['entries']) };
+    saved = {
+      name: toText(data['name'], 60),
+      entries: entriesFromV11(data['t'] ?? data['entries']),
+    };
   }
   return { id, kind, name, at, data: saved };
 };
@@ -277,7 +292,8 @@ export const parseBackupPayload = (raw: string): ParsedBackup | null => {
     return null;
   }
   if (!isObject(value)) return null;
-  if (value['app'] !== BACKUP_APP || value['v'] !== BACKUP_VERSION || value['kind'] !== BACKUP_KIND) return null;
+  if (value['app'] !== BACKUP_APP || value['v'] !== BACKUP_VERSION || value['kind'] !== BACKUP_KIND)
+    return null;
   const state = isObject(value['state']) ? value['state'] : {};
   if ('trips' in state && !Array.isArray(state['trips'])) return null;
   const at = typeof value['at'] === 'number' && Number.isFinite(value['at']) ? value['at'] : 0;

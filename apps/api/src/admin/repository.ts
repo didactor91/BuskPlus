@@ -16,10 +16,7 @@ import { PostgresError, type Sql, type TransactionSql } from 'postgres';
 type Db = Sql | TransactionSql;
 
 /** Runs `run` in a transaction, or directly when `sql` is already one. */
-async function withTransaction<T>(
-  sql: Db,
-  run: (tx: TransactionSql) => Promise<T>,
-): Promise<T> {
+async function withTransaction<T>(sql: Db, run: (tx: TransactionSql) => Promise<T>): Promise<T> {
   if ('rollback' in sql) {
     return run(sql);
   }
@@ -93,26 +90,38 @@ function likePattern(q: string): string | null {
   return `%${q.replace(/[\\%_]/g, '\\$&')}%`;
 }
 
-export async function assertClientExists(sql: Sql | TransactionSql, clientId: string): Promise<void> {
-  const rows = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM clients WHERE id = ${clientId}`;
+export async function assertClientExists(
+  sql: Sql | TransactionSql,
+  clientId: string,
+): Promise<void> {
+  const rows = await sql<
+    { n: number }[]
+  >`SELECT count(*)::int AS n FROM clients WHERE id = ${clientId}`;
   if ((rows[0]?.n ?? 0) === 0) {
     throw validationError(`client ${clientId} does not exist`);
   }
 }
 
 export async function assertTruckExists(sql: Sql | TransactionSql, truckId: string): Promise<void> {
-  const rows = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM trucks WHERE id = ${truckId}`;
+  const rows = await sql<
+    { n: number }[]
+  >`SELECT count(*)::int AS n FROM trucks WHERE id = ${truckId}`;
   if ((rows[0]?.n ?? 0) === 0) {
     throw validationError(`truck ${truckId} does not exist`);
   }
 }
 
-export async function assertClientsExist(sql: Sql | TransactionSql, clientIds: readonly string[]): Promise<void> {
+export async function assertClientsExist(
+  sql: Sql | TransactionSql,
+  clientIds: readonly string[],
+): Promise<void> {
   const unique = [...new Set(clientIds)];
   if (unique.length === 0) {
     return;
   }
-  const rows = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM clients WHERE id = ANY(${unique}::uuid[])`;
+  const rows = await sql<
+    { n: number }[]
+  >`SELECT count(*)::int AS n FROM clients WHERE id = ANY(${unique}::uuid[])`;
   if ((rows[0]?.n ?? 0) < unique.length) {
     throw validationError('one or more clientIds do not exist');
   }
@@ -147,7 +156,11 @@ export async function createClient(sql: Db, input: CreateClientInput): Promise<C
   }
 }
 
-export async function updateClient(sql: Db, id: string, patch: UpdateClientInput): Promise<ClientDto> {
+export async function updateClient(
+  sql: Db,
+  id: string,
+  patch: UpdateClientInput,
+): Promise<ClientDto> {
   const current = await sql<ClientRow[]>`SELECT id, name, created_at FROM clients WHERE id = ${id}`;
   const before = current[0];
   if (before === undefined) {
@@ -171,7 +184,10 @@ export async function deleteClient(sql: Db, id: string): Promise<void> {
     }
   } catch (error) {
     if (isForeignKeyViolation(error)) {
-      throw conflict('CLIENT_IN_USE', 'The client is still referenced by stores, facilities or users');
+      throw conflict(
+        'CLIENT_IN_USE',
+        'The client is still referenced by stores, facilities or users',
+      );
     }
     throw error;
   }
@@ -220,7 +236,9 @@ export async function createTruck(sql: Db, input: CreateTruckInput): Promise<Tru
 }
 
 export async function updateTruck(sql: Db, id: string, patch: UpdateTruckInput): Promise<TruckDto> {
-  const current = await sql<TruckRow[]>`SELECT id, plate, alias, active FROM trucks WHERE id = ${id}`;
+  const current = await sql<
+    TruckRow[]
+  >`SELECT id, plate, alias, active FROM trucks WHERE id = ${id}`;
   const before = current[0];
   if (before === undefined) {
     throw notFound('Truck not found');
@@ -230,7 +248,9 @@ export async function updateTruck(sql: Db, id: string, patch: UpdateTruckInput):
     alias: 'alias' in patch ? (patch.alias ?? null) : before.alias,
     active: patch.active ?? before.active,
   };
-  const rows = await sql<TruckRow[]>`UPDATE trucks SET plate = ${merged.plate}, alias = ${merged.alias}, active = ${merged.active}
+  const rows = await sql<
+    TruckRow[]
+  >`UPDATE trucks SET plate = ${merged.plate}, alias = ${merged.alias}, active = ${merged.active}
     WHERE id = ${id} RETURNING id, plate, alias, active`;
   const row = rows[0];
   if (row === undefined) {
@@ -295,8 +315,13 @@ function decryptUserField(
   return decryptField({ table: 'users', column, id: userId }, stored, encKeys);
 }
 
-async function listUserClients(handle: Sql | TransactionSql, userId: string): Promise<readonly string[]> {
-  const rows = await handle<{ client_id: string }[]>`SELECT client_id FROM user_clients WHERE user_id = ${userId} ORDER BY client_id`;
+async function listUserClients(
+  handle: Sql | TransactionSql,
+  userId: string,
+): Promise<readonly string[]> {
+  const rows = await handle<
+    { client_id: string }[]
+  >`SELECT client_id FROM user_clients WHERE user_id = ${userId} ORDER BY client_id`;
   return rows.map((row) => row.client_id);
 }
 
@@ -306,11 +331,13 @@ async function toUserDto(
   encKeys: readonly EncKey[],
   row: UserCoreRow,
 ): Promise<UserDto> {
-  const cipherRows = await handle<{
-    email_enc: Buffer;
-    phone_enc: Buffer | null;
-    dni_enc: Buffer | null;
-  }[]>`SELECT email_enc, phone_enc, dni_enc FROM users WHERE id = ${row.id}`;
+  const cipherRows = await handle<
+    {
+      email_enc: Buffer;
+      phone_enc: Buffer | null;
+      dni_enc: Buffer | null;
+    }[]
+  >`SELECT email_enc, phone_enc, dni_enc FROM users WHERE id = ${row.id}`;
   const cipher = cipherRows[0];
   if (cipher === undefined) {
     throw new Error(`user ${row.id} vanished while building its DTO`);
@@ -353,7 +380,11 @@ function encryptedFieldsOf(
   input: { readonly email: string; readonly phone: string | null; readonly dni: string | null },
 ): EncryptedUserFields {
   return {
-    emailEnc: encryptField({ table: 'users', column: 'email_enc', id: userId }, input.email, encKeys),
+    emailEnc: encryptField(
+      { table: 'users', column: 'email_enc', id: userId },
+      input.email,
+      encKeys,
+    ),
     emailBidx: blindIndex(normalizeEmail(input.email), bidxKey),
     phoneEnc:
       input.phone === null
@@ -396,7 +427,9 @@ export async function createUser(
     throw error;
   }
 
-  const rows = await sql<UserCoreRow[]>`SELECT id, role, name, default_truck_id, default_client_id, active
+  const rows = await sql<
+    UserCoreRow[]
+  >`SELECT id, role, name, default_truck_id, default_client_id, active
     FROM users WHERE id = ${userId}`;
   const row = rows[0];
   if (row === undefined) {
@@ -412,13 +445,15 @@ export async function updateUser(
   id: string,
   patch: UpdateUserInput,
 ): Promise<UserDto> {
-  const currentRows = await sql<(UserCoreRow & {
-    email_enc: Buffer;
-    email_bidx: Buffer;
-    phone_enc: Buffer | null;
-    dni_enc: Buffer | null;
-    password_hash: string;
-  })[]>`SELECT id, role, name, default_truck_id, default_client_id, active,
+  const currentRows = await sql<
+    (UserCoreRow & {
+      email_enc: Buffer;
+      email_bidx: Buffer;
+      phone_enc: Buffer | null;
+      dni_enc: Buffer | null;
+      password_hash: string;
+    })[]
+  >`SELECT id, role, name, default_truck_id, default_client_id, active,
        email_enc, email_bidx, phone_enc, dni_enc, password_hash
     FROM users WHERE id = ${id}`;
   const current = currentRows[0];
@@ -428,20 +463,24 @@ export async function updateUser(
 
   // Only re-encrypt the fields whose plaintext actually changed; the others
   // keep their stored ciphertext byte for byte.
-  const emailFields = patch.email === undefined
-    ? null
-    : encryptedFieldsOf(encKeys, bidxKey, id, { email: patch.email, phone: null, dni: null });
-  const phoneEnc = patch.phone === undefined
-    ? current.phone_enc
-    : patch.phone === null
+  const emailFields =
+    patch.email === undefined
       ? null
-      : encryptField({ table: 'users', column: 'phone_enc', id }, patch.phone, encKeys);
-  const dniEnc = patch.dni === undefined
-    ? current.dni_enc
-    : patch.dni === null
-      ? null
-      : encryptField({ table: 'users', column: 'dni_enc', id }, patch.dni, encKeys);
-  const passwordHash = patch.password === undefined ? current.password_hash : await hashPassword(patch.password);
+      : encryptedFieldsOf(encKeys, bidxKey, id, { email: patch.email, phone: null, dni: null });
+  const phoneEnc =
+    patch.phone === undefined
+      ? current.phone_enc
+      : patch.phone === null
+        ? null
+        : encryptField({ table: 'users', column: 'phone_enc', id }, patch.phone, encKeys);
+  const dniEnc =
+    patch.dni === undefined
+      ? current.dni_enc
+      : patch.dni === null
+        ? null
+        : encryptField({ table: 'users', column: 'dni_enc', id }, patch.dni, encKeys);
+  const passwordHash =
+    patch.password === undefined ? current.password_hash : await hashPassword(patch.password);
 
   try {
     await withTransaction(sql, async (tx) => {
@@ -474,7 +513,9 @@ export async function updateUser(
     throw error;
   }
 
-  const rows = await sql<UserCoreRow[]>`SELECT id, role, name, default_truck_id, default_client_id, active
+  const rows = await sql<
+    UserCoreRow[]
+  >`SELECT id, role, name, default_truck_id, default_client_id, active
     FROM users WHERE id = ${id}`;
   const row = rows[0];
   if (row === undefined) {
@@ -491,7 +532,10 @@ export async function deleteUser(sql: Db, id: string): Promise<void> {
     }
   } catch (error) {
     if (isForeignKeyViolation(error)) {
-      throw conflict('USER_IN_USE', 'The user is still referenced by trips, refuels or audit records');
+      throw conflict(
+        'USER_IN_USE',
+        'The user is still referenced by trips, refuels or audit records',
+      );
     }
     throw error;
   }
@@ -511,7 +555,9 @@ export async function listUsers(
   const pattern = likePattern(query.q);
   const counts = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM users
     WHERE (${pattern}::text IS NULL OR name ILIKE ${pattern})`;
-  const rows = await sql<UserCoreRow[]>`SELECT id, role, name, default_truck_id, default_client_id, active
+  const rows = await sql<
+    UserCoreRow[]
+  >`SELECT id, role, name, default_truck_id, default_client_id, active
     FROM users
     WHERE (${pattern}::text IS NULL OR name ILIKE ${pattern})
     ORDER BY name, id
@@ -581,7 +627,9 @@ export async function createStore(sql: Db, input: CreateStoreInput): Promise<Sto
 }
 
 export async function updateStore(sql: Db, id: string, patch: UpdateStoreInput): Promise<Store> {
-  const current = await sql<StoreDbRow[]>`SELECT id, client_id, shop_code, name, address, city, lat, lng, phone, opening, has_wifi, active FROM stores WHERE id = ${id}`;
+  const current = await sql<
+    StoreDbRow[]
+  >`SELECT id, client_id, shop_code, name, address, city, lat, lng, phone, opening, has_wifi, active FROM stores WHERE id = ${id}`;
   const before = current[0];
   if (before === undefined) {
     throw notFound('Store not found');
@@ -630,7 +678,9 @@ export async function listStores(sql: Sql, query: ListQuery): Promise<Paged<Stor
   const pattern = likePattern(query.q);
   const counts = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM stores
     WHERE (${pattern}::text IS NULL OR name ILIKE ${pattern} OR city ILIKE ${pattern} OR shop_code ILIKE ${pattern})`;
-  const rows = await sql<StoreDbRow[]>`SELECT id, client_id, shop_code, name, address, city, lat, lng, phone, opening, has_wifi, active
+  const rows = await sql<
+    StoreDbRow[]
+  >`SELECT id, client_id, shop_code, name, address, city, lat, lng, phone, opening, has_wifi, active
     FROM stores
     WHERE (${pattern}::text IS NULL OR name ILIKE ${pattern} OR city ILIKE ${pattern} OR shop_code ILIKE ${pattern})
     ORDER BY name, id
@@ -710,8 +760,14 @@ export async function createFacility(sql: Db, input: CreateFacilityInput): Promi
   return created;
 }
 
-export async function updateFacility(sql: Db, id: string, patch: UpdateFacilityInput): Promise<Facility> {
-  const current = await sql<FacilityDbRow[]>`SELECT id, client_id, name, entry_pos FROM facilities WHERE id = ${id}`;
+export async function updateFacility(
+  sql: Db,
+  id: string,
+  patch: UpdateFacilityInput,
+): Promise<Facility> {
+  const current = await sql<
+    FacilityDbRow[]
+  >`SELECT id, client_id, name, entry_pos FROM facilities WHERE id = ${id}`;
   const before = current[0];
   if (before === undefined) {
     throw notFound('Facility not found');
@@ -732,16 +788,23 @@ export async function updateFacility(sql: Db, id: string, patch: UpdateFacilityI
 }
 
 /** Loads a facility with its docks, or `null` when absent. */
-export async function loadFacility(sql: Sql | TransactionSql, id: string): Promise<Facility | null> {
+export async function loadFacility(
+  sql: Sql | TransactionSql,
+  id: string,
+): Promise<Facility | null> {
   if (!UUID_SCHEMA.safeParse(id).success) {
     return null;
   }
-  const rows = await sql<FacilityDbRow[]>`SELECT id, client_id, name, entry_pos FROM facilities WHERE id = ${id}`;
+  const rows = await sql<
+    FacilityDbRow[]
+  >`SELECT id, client_id, name, entry_pos FROM facilities WHERE id = ${id}`;
   const row = rows[0];
   if (row === undefined) {
     return null;
   }
-  const docks = await sql<DockDbRow[]>`SELECT code, pos FROM docks WHERE facility_id = ${id} ORDER BY pos, code`;
+  const docks = await sql<
+    DockDbRow[]
+  >`SELECT code, pos FROM docks WHERE facility_id = ${id} ORDER BY pos, code`;
   return toFacilityDto(row, docks);
 }
 
@@ -763,7 +826,9 @@ export async function listFacilities(sql: Sql, query: ListQuery): Promise<Paged<
     LIMIT ${query.limit} OFFSET ${query.offset}`;
   const items: Facility[] = [];
   for (const row of rows) {
-    const docks = await sql<DockDbRow[]>`SELECT code, pos FROM docks WHERE facility_id = ${row.id} ORDER BY pos, code`;
+    const docks = await sql<
+      DockDbRow[]
+    >`SELECT code, pos FROM docks WHERE facility_id = ${row.id} ORDER BY pos, code`;
     items.push(toFacilityDto(row, docks));
   }
   return { items, total: counts[0]?.n ?? 0 };
@@ -791,9 +856,15 @@ function toRefuelDto(row: RefuelRow): RefuelDto {
   };
 }
 
-export async function createRefuel(sql: Db, input: CreateRefuelInput, driverId: string): Promise<RefuelDto> {
+export async function createRefuel(
+  sql: Db,
+  input: CreateRefuelInput,
+  driverId: string,
+): Promise<RefuelDto> {
   try {
-    const rows = await sql<RefuelRow[]>`INSERT INTO refuels (id, driver_id, truck_id, refuel_date, km, liters)
+    const rows = await sql<
+      RefuelRow[]
+    >`INSERT INTO refuels (id, driver_id, truck_id, refuel_date, km, liters)
       VALUES (${input.id}, ${driverId}, ${input.truckId}, ${input.refuelDate}, ${input.km}, ${input.liters})
       RETURNING id, driver_id, truck_id, refuel_date, km, liters`;
     const row = rows[0];
@@ -839,7 +910,9 @@ export async function listAdminRefuels(
   sql: Sql,
   filter: RefuelFilter & { readonly limit: number; readonly offset: number },
 ): Promise<Paged<RefuelDto>> {
-  const counts = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM refuels ${refuelConditions(sql, filter)}`;
+  const counts = await sql<
+    { n: number }[]
+  >`SELECT count(*)::int AS n FROM refuels ${refuelConditions(sql, filter)}`;
   const rows = await sql<RefuelRow[]>`SELECT id, driver_id, truck_id, refuel_date, km, liters
     FROM refuels
     ${refuelConditions(sql, filter)}

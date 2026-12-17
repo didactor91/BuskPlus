@@ -31,9 +31,7 @@ function tabCount(app: BpApp): number {
 }
 
 function selectedTabLabel(app: BpApp): string | null {
-  const button = isValidRoot(app).querySelector<HTMLElement>(
-    '[role="tab"][aria-selected="true"]',
-  );
+  const button = isValidRoot(app).querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
   return button?.textContent ?? null;
 }
 

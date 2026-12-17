@@ -18,9 +18,8 @@ function query<T extends Element>(list: BpStoreList, selector: string): T {
 }
 
 function visibleCards(list: BpStoreList): number {
-  return [...list.querySelectorAll('bp-store-card')].filter(
-    (card) => !(card as HTMLElement).hidden,
-  ).length;
+  return [...list.querySelectorAll('bp-store-card')].filter((card) => !(card as HTMLElement).hidden)
+    .length;
 }
 
 function search(list: BpStoreList, text: string): void {

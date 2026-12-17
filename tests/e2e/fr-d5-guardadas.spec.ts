@@ -96,9 +96,7 @@ test.describe('FR-D5 · Guardadas', () => {
       buffer: Buffer.from('{"otra":"cosa"}'),
     });
     await page.locator('bp-library button[data-act="import"]').click();
-    await expect(libraryMessage(page)).toHaveText(
-      'Archivo no válido: no es una copia de BuskPlu.',
-    );
+    await expect(libraryMessage(page)).toHaveText('Archivo no válido: no es una copia de BuskPlu.');
     await expect(page.locator('bp-library li[data-lib-item]')).toHaveCount(1);
   });
 });

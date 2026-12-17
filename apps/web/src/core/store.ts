@@ -22,10 +22,7 @@ export interface Store<T extends object> {
   /** Subscribe to every change; returns an unsubscribe function. */
   subscribe(listener: (state: T, prev: T) => void): () => void;
   /** Subscribe to one derived slice; fires only when `value !== prev`. */
-  select<S>(
-    selector: (state: T) => S,
-    listener: (value: S, prev: S) => void,
-  ): () => void;
+  select<S>(selector: (state: T) => S, listener: (value: S, prev: S) => void): () => void;
   /** Pull persisted state once (fire-and-forget save on later sets). */
   hydrate(): Promise<void>;
 }
@@ -44,8 +41,7 @@ export function createStore<T extends object>(
     };
   };
 
-  const isUpdater = (update: Update<T>): update is UpdateFn<T> =>
-    typeof update === 'function';
+  const isUpdater = (update: Update<T>): update is UpdateFn<T> => typeof update === 'function';
 
   const commit = (next: T, prev: T): void => {
     if (next === state) return;
@@ -63,8 +59,7 @@ export function createStore<T extends object>(
       commit(next as T, prev);
     },
 
-    subscribe: (listener: (state: T, prev: T) => void): (() => void) =>
-      subscribeToStore(listener),
+    subscribe: (listener: (state: T, prev: T) => void): (() => void) => subscribeToStore(listener),
 
     select: <S>(selector: (state: T) => S, listener: (value: S, prev: S) => void): (() => void) => {
       let current = selector(state);

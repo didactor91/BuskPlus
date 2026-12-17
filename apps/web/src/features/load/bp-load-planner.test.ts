@@ -123,8 +123,14 @@ describe('bp-load-planner', () => {
     await settled();
     const details = emptiesDetails(planner);
     expect(details.hasAttribute('open')).toBe(false);
-    expect(details.querySelector('summary')?.textContent).toContain('Reparto: dónde van los vacíos');
-    const result = planTrip(trip([stop('28', ['V'], 2), stop('19', ['C'], 2)]), DEFAULT_FACILITY, OPTIONS);
+    expect(details.querySelector('summary')?.textContent).toContain(
+      'Reparto: dónde van los vacíos',
+    );
+    const result = planTrip(
+      trip([stop('28', ['V'], 2), stop('19', ['C'], 2)]),
+      DEFAULT_FACILITY,
+      OPTIONS,
+    );
     for (const step of result.deliverySteps) {
       expect(details.textContent).toContain(`${step.stop}.`);
       expect(details.textContent).toContain('Vacíos →');

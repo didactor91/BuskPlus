@@ -11,14 +11,24 @@ import { toProblem, toProblemDocument } from './problem';
 
 describe('toProblem — AppError passthrough', () => {
   it('carries the code, status, title and detail of the AppError', () => {
-    const mapped = toProblem(new AppError({ code: 'CLIENT_EXISTS', status: 409, title: 'Conflict', detail: 'dup' }));
-    expect(mapped).toEqual({ status: 409, code: 'CLIENT_EXISTS', title: 'Conflict', detail: 'dup' });
+    const mapped = toProblem(
+      new AppError({ code: 'CLIENT_EXISTS', status: 409, title: 'Conflict', detail: 'dup' }),
+    );
+    expect(mapped).toEqual({
+      status: 409,
+      code: 'CLIENT_EXISTS',
+      title: 'Conflict',
+      detail: 'dup',
+    });
   });
 });
 
 describe('toProblem — Fastify-like errors (object with statusCode)', () => {
   it('keeps a 4xx statusCode, its code and the message as detail', () => {
-    const failure = Object.assign(new Error('body must be JSON'), { statusCode: 400, code: 'FST_ERR_VALIDATION' });
+    const failure = Object.assign(new Error('body must be JSON'), {
+      statusCode: 400,
+      code: 'FST_ERR_VALIDATION',
+    });
     expect(toProblem(failure)).toEqual({
       status: 400,
       code: 'FST_ERR_VALIDATION',
@@ -27,7 +37,10 @@ describe('toProblem — Fastify-like errors (object with statusCode)', () => {
   });
 
   it('never leaks the message of a 5xx', () => {
-    const failure = Object.assign(new Error('db connection refused'), { statusCode: 503, code: 'ECONNREFUSED' });
+    const failure = Object.assign(new Error('db connection refused'), {
+      statusCode: 503,
+      code: 'ECONNREFUSED',
+    });
     const mapped = toProblem(failure);
     expect(mapped.status).toBe(503);
     expect(mapped.code).toBe('ECONNREFUSED');
@@ -41,12 +54,20 @@ describe('toProblem — Fastify-like errors (object with statusCode)', () => {
 
   it('rejects an empty-string code and keeps INTERNAL_ERROR', () => {
     const failure = Object.assign(new Error('empty code'), { statusCode: 400, code: '' });
-    expect(toProblem(failure)).toEqual({ status: 400, code: 'INTERNAL_ERROR', detail: 'empty code' });
+    expect(toProblem(failure)).toEqual({
+      status: 400,
+      code: 'INTERNAL_ERROR',
+      detail: 'empty code',
+    });
   });
 
   it('rejects a non-string code and keeps INTERNAL_ERROR', () => {
     const failure = Object.assign(new Error('numeric code'), { statusCode: 400, code: 42 });
-    expect(toProblem(failure)).toEqual({ status: 400, code: 'INTERNAL_ERROR', detail: 'numeric code' });
+    expect(toProblem(failure)).toEqual({
+      status: 400,
+      code: 'INTERNAL_ERROR',
+      detail: 'numeric code',
+    });
   });
 
   it('degrades a non-numeric statusCode to a 500 and keeps the stable code', () => {

@@ -18,7 +18,11 @@ import type { Sql } from 'postgres';
 
 import { writeAudit, type AuthUser } from '../auth';
 import { authGuard, requireUser, roleGuard } from '../auth';
-import { createRateLimiter, rateLimitPreHandler, type RateLimiterOptions } from '../auth/rate-limit';
+import {
+  createRateLimiter,
+  rateLimitPreHandler,
+  type RateLimiterOptions,
+} from '../auth/rate-limit';
 import type { AppConfig, EncKey } from '../core/config';
 import { AppError } from '../core/errors';
 
@@ -49,11 +53,21 @@ export interface SyncRoutesOptions {
 
 function tripIdConflict(): AppError {
   // Never disclose another driver's trip to the caller.
-  return new AppError({ code: 'TRIP_ID_CONFLICT', status: 403, title: 'Conflict', detail: 'Trip id already in use' });
+  return new AppError({
+    code: 'TRIP_ID_CONFLICT',
+    status: 403,
+    title: 'Conflict',
+    detail: 'Trip id already in use',
+  });
 }
 
 function forbidden(): AppError {
-  return new AppError({ code: 'FORBIDDEN', status: 403, title: 'Forbidden', detail: 'You do not own this trip' });
+  return new AppError({
+    code: 'FORBIDDEN',
+    status: 403,
+    title: 'Forbidden',
+    detail: 'You do not own this trip',
+  });
 }
 
 function conflict(code: string, detail: string, currentVersion?: number): AppError {
@@ -73,7 +87,12 @@ function conflict(code: string, detail: string, currentVersion?: number): AppErr
  * double-encoded jsonb string and is a no-op for a proper object), so the
  * probe keeps working whichever writer stored the row.
  */
-async function wasMutationApplied(sql: Sql, tripId: string, action: string, mutationId: string): Promise<boolean> {
+async function wasMutationApplied(
+  sql: Sql,
+  tripId: string,
+  action: string,
+  mutationId: string,
+): Promise<boolean> {
   const rows = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM audit_log
     WHERE entity = 'trip' AND entity_id = ${tripId}
       AND action = ${action}
@@ -98,7 +117,12 @@ async function requireOwnTrip(
 ): Promise<NonNullable<Awaited<ReturnType<typeof loadTrip>>>> {
   const trip = await loadTrip(sql, encKeys, tripId);
   if (trip === null) {
-    throw new AppError({ code: 'TRIP_NOT_FOUND', status: 404, title: 'Not Found', detail: 'Trip not found' });
+    throw new AppError({
+      code: 'TRIP_NOT_FOUND',
+      status: 404,
+      title: 'Not Found',
+      detail: 'Trip not found',
+    });
   }
   if (trip.driverId !== user.id) {
     throw forbidden();
@@ -126,7 +150,11 @@ async function applyCreate(
     if (payload.clientId !== undefined && payload.clientId !== existing.clientId) {
       throw conflict('TRIP_EXISTS', 'A different trip already uses this id');
     }
-    const target: CreateTripCommand = createCommandOf(payload, payload.clientId ?? existing.clientId, user.id);
+    const target: CreateTripCommand = createCommandOf(
+      payload,
+      payload.clientId ?? existing.clientId,
+      user.id,
+    );
     if (contentsEqual(contentOfTrip(existing), contentOfCommand(target))) {
       return result(mutation, 'duplicate', { version: existing.version });
     }
@@ -135,14 +163,23 @@ async function applyCreate(
 
   const clientId = await resolveClientForDriver(sql, user, payload.clientId);
   await validateTruckExists(sql, payload.truckId);
-  await validateStoresBelongToClient(sql, clientId, payload.stops.map((stop) => stop.storeId));
+  await validateStoresBelongToClient(
+    sql,
+    clientId,
+    payload.stops.map((stop) => stop.storeId),
+  );
   await createTrip(sql, encKeys, createCommandOf(payload, clientId, user.id));
   await writeAudit(sql, {
     actorId: user.id,
     action: 'trip.created',
     entity: 'trip',
     entityId: mutation.tripId,
-    diff: { km_start: payload.kmStart, stops: payload.stops.length, via: 'sync', mutation_id: mutation.id },
+    diff: {
+      km_start: payload.kmStart,
+      stops: payload.stops.length,
+      via: 'sync',
+      mutation_id: mutation.id,
+    },
   });
   return result(mutation, 'applied', { version: 1 });
 }
@@ -177,7 +214,11 @@ async function applyUpdate(
   ) {
     return result(mutation, 'duplicate', { version: current.version });
   }
-  throw conflict('VERSION_CONFLICT', `Expected version ${mutation.payload.version}, but the trip is at version ${current.version}`, current.version);
+  throw conflict(
+    'VERSION_CONFLICT',
+    `Expected version ${mutation.payload.version}, but the trip is at version ${current.version}`,
+    current.version,
+  );
 }
 
 async function applyClose(
@@ -203,7 +244,12 @@ async function applyClose(
     action: 'trip.closed',
     entity: 'trip',
     entityId: mutation.tripId,
-    diff: { km_end: mutation.payload.kmEnd, version: closed.version, via: 'sync', mutation_id: mutation.id },
+    diff: {
+      km_end: mutation.payload.kmEnd,
+      version: closed.version,
+      via: 'sync',
+      mutation_id: mutation.id,
+    },
   });
   return result(mutation, 'applied', { version: closed.version });
 }

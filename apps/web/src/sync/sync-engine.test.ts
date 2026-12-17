@@ -34,7 +34,9 @@ const appliedResult = (mutation: SyncRequest['mutations'][number], version = 1):
 });
 
 /** Scriptable api: the test answers per request, or throws. */
-const makeApi = (respond: (request: SyncRequest) => SyncResponse | { error: unknown }): {
+const makeApi = (
+  respond: (request: SyncRequest) => SyncResponse | { error: unknown },
+): {
   api: SyncApi;
   calls: SyncRequest[];
 } => {
@@ -99,7 +101,9 @@ const expectFailed = (result: FlushResult): Extract<FlushResult, { kind: 'failed
   return result;
 };
 
-const offlineError = (): { error: unknown } => ({ error: new ApiNetworkError(new TypeError('offline')) });
+const offlineError = (): { error: unknown } => ({
+  error: new ApiNetworkError(new TypeError('offline')),
+});
 
 interface EngineFixture {
   readonly calls: SyncRequest[];
@@ -182,7 +186,9 @@ describe('sync engine · retries with backoff (TDD §5.3)', () => {
   it('reuses the idempotency key when a flush fails and is retried', async () => {
     const fixture = makeEngine({
       respond: (request) =>
-        fixture.calls.length === 1 ? offlineError() : { results: request.mutations.map(appliedResult) },
+        fixture.calls.length === 1
+          ? offlineError()
+          : { results: request.mutations.map(appliedResult) },
     });
 
     await enqueueCreate(fixture.outbox);

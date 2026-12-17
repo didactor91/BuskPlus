@@ -64,7 +64,6 @@ export class BpPlanWeek extends BaseElement {
     return TAG;
   }
 
-
   /** Data-driven input: the whole weekly template as a property or attribute. */
   get plan(): PlanWeek {
     return this.#plan;
@@ -133,19 +132,22 @@ export class BpPlanWeek extends BaseElement {
     actions.append(load, save);
 
     this.listen(days, 'click', (event) => {
-      const chip = event.target instanceof Element ? event.target.closest('button[data-day]') : null;
+      const chip =
+        event.target instanceof Element ? event.target.closest('button[data-day]') : null;
       if (chip === null) return;
       this.#plan = { ...this.#plan, day: Number(chip.getAttribute('data-day')) as Weekday };
       this.renderNow();
     });
     this.listen(shifts, 'click', (event) => {
-      const chip = event.target instanceof Element ? event.target.closest('button[data-shift]') : null;
+      const chip =
+        event.target instanceof Element ? event.target.closest('button[data-shift]') : null;
       if (chip === null) return;
       this.#plan = { ...this.#plan, shift: (chip.getAttribute('data-shift') ?? 'T') as Shift };
       this.renderNow();
     });
     this.listen(actions, 'click', (event) => {
-      const button = event.target instanceof Element ? event.target.closest('button[data-act]') : null;
+      const button =
+        event.target instanceof Element ? event.target.closest('button[data-act]') : null;
       if (button === null) return;
       const { day, shift } = this.#plan;
       if (button.getAttribute('data-act') === 'load') {
@@ -158,7 +160,11 @@ export class BpPlanWeek extends BaseElement {
         );
       } else {
         this.dispatchEvent(
-          new CustomEvent<BpPlanWeekSaveDetail>('save', { detail: { day, shift }, bubbles: true, composed: true }),
+          new CustomEvent<BpPlanWeekSaveDetail>('save', {
+            detail: { day, shift },
+            bubbles: true,
+            composed: true,
+          }),
         );
       }
     });

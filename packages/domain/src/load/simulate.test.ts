@@ -24,16 +24,34 @@ const functionalStops: StopInput[] = [
 /** Winning columns of the functional case (legacy lcalc): deep → door. */
 const functionalColumns: Cart[][] = [
   [
-    cart(4, '31', 'A'), cart(4, '31', 'A'), cart(4, '31', 'B'), cart(4, '31', 'B'),
-    cart(4, '31', 'C'), cart(4, '31', 'C'), cart(4, '31', 'E'), cart(4, '31', 'E'),
+    cart(4, '31', 'A'),
+    cart(4, '31', 'A'),
+    cart(4, '31', 'B'),
+    cart(4, '31', 'B'),
+    cart(4, '31', 'C'),
+    cart(4, '31', 'C'),
+    cart(4, '31', 'E'),
+    cart(4, '31', 'E'),
   ],
   [
-    cart(4, '31', 'F'), cart(4, '31', 'F'), cart(3, 'A0', 'A'), cart(3, 'A0', 'A'),
-    cart(3, 'A0', 'B'), cart(3, 'A0', 'B'), cart(3, 'A0', 'C'), cart(3, 'A0', 'C'),
+    cart(4, '31', 'F'),
+    cart(4, '31', 'F'),
+    cart(3, 'A0', 'A'),
+    cart(3, 'A0', 'A'),
+    cart(3, 'A0', 'B'),
+    cart(3, 'A0', 'B'),
+    cart(3, 'A0', 'C'),
+    cart(3, 'A0', 'C'),
   ],
   [
-    cart(3, 'A0', 'F'), cart(3, 'A0', 'F'), cart(3, 'A0', 'E'), cart(3, 'A0', 'E'),
-    cart(2, '48', 'E'), cart(2, '48', 'E'), cart(1, '17', 'E'), cart(1, '17', 'E'),
+    cart(3, 'A0', 'F'),
+    cart(3, 'A0', 'F'),
+    cart(3, 'A0', 'E'),
+    cart(3, 'A0', 'E'),
+    cart(2, '48', 'E'),
+    cart(2, '48', 'E'),
+    cart(1, '17', 'E'),
+    cart(1, '17', 'E'),
   ],
 ];
 
@@ -44,8 +62,24 @@ describe('simulateDelivery · golden del caso funcional', () => {
       steps: [
         { stop: 1, outFrom: [2], movedEmpties: 0, putEmpties: [[0, 2]] },
         { stop: 2, outFrom: [2], movedEmpties: 0, putEmpties: [[2, 2]] },
-        { stop: 3, outFrom: [1, 2], movedEmpties: 2, putEmpties: [[1, 2], [2, 10]] },
-        { stop: 4, outFrom: [0, 1], movedEmpties: 4, putEmpties: [[0, 7], [1, 7]] },
+        {
+          stop: 3,
+          outFrom: [1, 2],
+          movedEmpties: 2,
+          putEmpties: [
+            [1, 2],
+            [2, 10],
+          ],
+        },
+        {
+          stop: 4,
+          outFrom: [0, 1],
+          movedEmpties: 4,
+          putEmpties: [
+            [0, 7],
+            [1, 7],
+          ],
+        },
       ],
     });
   });
@@ -85,7 +119,10 @@ describe('simulateDelivery · reglas de vacíos (spec §5.5)', () => {
   it('leaves empties out when no column has room (oversized input)', () => {
     // Defensive branch: every column is at its physical limit after the stop.
     const columns: Cart[][] = [
-      [...Array.from({ length: 10 }, () => cart(2, '48', 'A')), ...Array.from({ length: 10 }, () => cart(1, '17', 'A'))],
+      [
+        ...Array.from({ length: 10 }, () => cart(2, '48', 'A')),
+        ...Array.from({ length: 10 }, () => cart(1, '17', 'A')),
+      ],
       Array.from({ length: 10 }, () => cart(2, '48', 'B')),
       Array.from({ length: 10 }, () => cart(2, '48', 'C')),
     ];
@@ -104,12 +141,34 @@ describe('simulateDelivery · reglas de vacíos (spec §5.5)', () => {
     ];
     expect(simulateDelivery(columns, functionalStops.slice(0, 1), 34)).toEqual({
       moves: 0,
-      steps: [{ stop: 1, outFrom: [0, 1, 2], movedEmpties: 0, putEmpties: [[0, 12], [1, 11], [2, 11]] }],
+      steps: [
+        {
+          stop: 1,
+          outFrom: [0, 1, 2],
+          movedEmpties: 0,
+          putEmpties: [
+            [0, 12],
+            [1, 11],
+            [2, 11],
+          ],
+        },
+      ],
     });
     // Simulated with the default capacity 30, 4 empties find no room.
     expect(simulateDelivery(columns, functionalStops.slice(0, 1))).toEqual({
       moves: 0,
-      steps: [{ stop: 1, outFrom: [0, 1, 2], movedEmpties: 0, putEmpties: [[0, 10], [1, 10], [2, 10]] }],
+      steps: [
+        {
+          stop: 1,
+          outFrom: [0, 1, 2],
+          movedEmpties: 0,
+          putEmpties: [
+            [0, 10],
+            [1, 10],
+            [2, 10],
+          ],
+        },
+      ],
     });
   });
 

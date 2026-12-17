@@ -19,7 +19,11 @@ export interface PlanStore extends Store<PlanWeek> {
   clearAll(): void;
 }
 
-const appendEntry = (entries: PlanWeek['entries'], key: string, entry: PlanEntry): PlanWeek['entries'] => ({
+const appendEntry = (
+  entries: PlanWeek['entries'],
+  key: string,
+  entry: PlanEntry,
+): PlanWeek['entries'] => ({
   ...entries,
   [key]: [...(entries[key] ?? []), entry],
 });

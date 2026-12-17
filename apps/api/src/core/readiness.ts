@@ -6,7 +6,8 @@
 
 export type ReadinessCheck = () => Promise<void> | void;
 
-export type CheckResult = { readonly status: 'ok' } | { readonly status: 'unavailable'; readonly error: string };
+export type CheckResult =
+  { readonly status: 'ok' } | { readonly status: 'unavailable'; readonly error: string };
 
 export interface ReadinessReport {
   readonly ok: boolean;

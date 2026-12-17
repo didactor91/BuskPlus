@@ -19,11 +19,36 @@ interface TabRoute {
 }
 
 const TAB_ROUTES: readonly TabRoute[] = [
-  { value: 'tiendas', label: 'Tiendas', path: '/', load: lazyView('bp-tiendas-view', () => import('./views/tiendas-view.js')) },
-  { value: 'ruta', label: 'Mi Ruta', path: '/ruta', load: lazyView('bp-ruta-view', () => import('./views/ruta-view.js')) },
-  { value: 'plan', label: 'Plan', path: '/plan', load: lazyView('bp-plan-view', () => import('./views/plan-view.js')) },
-  { value: 'guardadas', label: 'Guardadas', path: '/guardadas', load: lazyView('bp-guardadas-view', () => import('./views/guardadas-view.js')) },
-  { value: 'carga', label: 'Carga', path: '/carga', load: lazyView('bp-carga-view', () => import('./views/carga-view.js')) },
+  {
+    value: 'tiendas',
+    label: 'Tiendas',
+    path: '/',
+    load: lazyView('bp-tiendas-view', () => import('./views/tiendas-view.js')),
+  },
+  {
+    value: 'ruta',
+    label: 'Mi Ruta',
+    path: '/ruta',
+    load: lazyView('bp-ruta-view', () => import('./views/ruta-view.js')),
+  },
+  {
+    value: 'plan',
+    label: 'Plan',
+    path: '/plan',
+    load: lazyView('bp-plan-view', () => import('./views/plan-view.js')),
+  },
+  {
+    value: 'guardadas',
+    label: 'Guardadas',
+    path: '/guardadas',
+    load: lazyView('bp-guardadas-view', () => import('./views/guardadas-view.js')),
+  },
+  {
+    value: 'carga',
+    label: 'Carga',
+    path: '/carga',
+    load: lazyView('bp-carga-view', () => import('./views/carga-view.js')),
+  },
 ];
 
 /** Public informative landing (T-230, RFC FR-P1): its own route, not a tab. */
@@ -47,8 +72,11 @@ function lazyView(tag: string, load: () => Promise<unknown>): () => Promise<HTML
   };
 }
 
-const routeDefinitions = (): readonly RouteDefinition[] =>
-  [...TAB_ROUTES.map((route) => ({ path: route.path, title: route.label, load: route.load })), LANDING_ROUTE, ADMIN_ROUTE];
+const routeDefinitions = (): readonly RouteDefinition[] => [
+  ...TAB_ROUTES.map((route) => ({ path: route.path, title: route.label, load: route.load })),
+  LANDING_ROUTE,
+  ADMIN_ROUTE,
+];
 
 const valueForPath = (path: string): string => {
   const match = TAB_ROUTES.find((route) => route.path === path);
@@ -92,9 +120,10 @@ export class BpApp extends BaseElement {
     title.textContent = 'BuskPlu';
     const tabs = document.createElement('bp-tabs') as BpTabs;
     tabs.className = 'bp-tablist';
-    tabs.setAttribute('items', JSON.stringify(
-      TAB_ROUTES.map((route) => ({ value: route.value, label: route.label })),
-    ));
+    tabs.setAttribute(
+      'items',
+      JSON.stringify(TAB_ROUTES.map((route) => ({ value: route.value, label: route.label }))),
+    );
     header.append(title, tabs);
     // Visible entry points outside the tab list (T-230 landing, T-210 admin):
     // ordinary links so the app tabs stay untouched. Inline styles because

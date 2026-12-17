@@ -26,8 +26,7 @@ function stopWithCarts(id: string, types: readonly LoadType[], n: number): StopI
 /** Total carts the planner will load for the given input (spec §4: docks come from the types). */
 function cartTotal(input: PlanInput): number {
   return input.stops.reduce(
-    (sum, stop) =>
-      sum + docksFor(stop.types).reduce((n, dock) => n + (stop.carts[dock] ?? 0), 0),
+    (sum, stop) => sum + docksFor(stop.types).reduce((n, dock) => n + (stop.carts[dock] ?? 0), 0),
     0,
   );
 }
@@ -67,8 +66,24 @@ describe('planLoad · caso funcional 17 + 48 (V) + A0 + 31 (T) (spec §7)', () =
     expect(result.deliverySteps).toEqual([
       { stop: 1, outFrom: [2], movedEmpties: 0, putEmpties: [[0, 2]] },
       { stop: 2, outFrom: [2], movedEmpties: 0, putEmpties: [[2, 2]] },
-      { stop: 3, outFrom: [1, 2], movedEmpties: 2, putEmpties: [[1, 2], [2, 10]] },
-      { stop: 4, outFrom: [0, 1], movedEmpties: 4, putEmpties: [[0, 7], [1, 7]] },
+      {
+        stop: 3,
+        outFrom: [1, 2],
+        movedEmpties: 2,
+        putEmpties: [
+          [1, 2],
+          [2, 10],
+        ],
+      },
+      {
+        stop: 4,
+        outFrom: [0, 1],
+        movedEmpties: 4,
+        putEmpties: [
+          [0, 7],
+          [1, 7],
+        ],
+      },
     ]);
   });
 
@@ -91,7 +106,15 @@ describe('planLoad · casos dorados de distancia (spec §7)', () => {
     expect(result.order).toEqual(['F', 'G']);
     expect(result.meters).toBe(690);
     expect(result.deliverySteps).toEqual([
-      { stop: 1, outFrom: [0, 1], movedEmpties: 0, putEmpties: [[0, 1], [1, 1]] },
+      {
+        stop: 1,
+        outFrom: [0, 1],
+        movedEmpties: 0,
+        putEmpties: [
+          [0, 1],
+          [1, 1],
+        ],
+      },
     ]);
   });
 
@@ -166,7 +189,9 @@ describe('planLoad · casos dorados de distancia (spec §7)', () => {
     const result = planLoad(input);
     expect(result.over).toBe(0);
     expect(result.blocked).toBe(0);
-    expect(result.columns.map((column) => column.length).sort((a, b) => a - b)).toEqual([11, 11, 12]);
+    expect(result.columns.map((column) => column.length).sort((a, b) => a - b)).toEqual([
+      11, 11, 12,
+    ]);
   });
 });
 

@@ -85,7 +85,9 @@ async function upsertClient(sql: Sql, name: string): Promise<string> {
   if (found !== undefined) {
     return found;
   }
-  const inserted = await sql<{ id: string }[]>`INSERT INTO clients (name) VALUES (${name}) RETURNING id`;
+  const inserted = await sql<
+    { id: string }[]
+  >`INSERT INTO clients (name) VALUES (${name}) RETURNING id`;
   const id = inserted[0]?.id;
   if (id === undefined) {
     throw new Error(`seed: failed to create client "${name}"`);
@@ -93,7 +95,10 @@ async function upsertClient(sql: Sql, name: string): Promise<string> {
   return id;
 }
 
-async function upsertFacility(sql: Sql, clientId: string): Promise<{ id: string; created: boolean }> {
+async function upsertFacility(
+  sql: Sql,
+  clientId: string,
+): Promise<{ id: string; created: boolean }> {
   const existing = await sql<{ id: string }[]>`SELECT id FROM facilities
     WHERE client_id = ${clientId} AND name = ${FACILITY_NAME}`;
   const found = existing[0]?.id;
@@ -134,7 +139,9 @@ export async function seed(sql: Sql, options: SeedOptions = {}): Promise<SeedRes
   const raw = JSON.parse(await readFile(path.join(dir, 'stores.json'), 'utf8')) as unknown;
   const data = SEED_DATA_SCHEMA.parse(raw);
   if (data.shops.length !== data.totalShops) {
-    throw new Error(`seed: stores.json declares ${data.totalShops} shops but holds ${data.shops.length}`);
+    throw new Error(
+      `seed: stores.json declares ${data.totalShops} shops but holds ${data.shops.length}`,
+    );
   }
 
   let storesInserted = 0;
@@ -150,7 +157,9 @@ export async function seed(sql: Sql, options: SeedOptions = {}): Promise<SeedRes
     }
   }
 
-  const totals = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM stores WHERE client_id = ${clientId}`;
+  const totals = await sql<
+    { n: number }[]
+  >`SELECT count(*)::int AS n FROM stores WHERE client_id = ${clientId}`;
   const storesTotal = totals[0]?.n ?? 0;
 
   return {

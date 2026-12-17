@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import './bp-trip-editor.js';
-import type { BpTripEditor, BpTripEditorChangeDetail, BpTripEditorDoneDetail } from './bp-trip-editor.js';
+import type {
+  BpTripEditor,
+  BpTripEditorChangeDetail,
+  BpTripEditorDoneDetail,
+} from './bp-trip-editor.js';
 import type { RouteTrip } from './route-model.js';
 
 const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -147,7 +151,9 @@ describe('bp-trip-editor', () => {
     await settled();
     expect(changes[0]?.trip.stops[0]?.done).toBe(true);
     expect(dones[0]).toEqual({ index: 0, done: true });
-    expect(doneButton(stopRows(editor)[0] as HTMLElement).getAttribute('aria-pressed')).toBe('true');
+    expect(doneButton(stopRows(editor)[0] as HTMLElement).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
     expect(doneButton(stopRows(editor)[0] as HTMLElement).textContent).toContain('Hecha');
   });
 

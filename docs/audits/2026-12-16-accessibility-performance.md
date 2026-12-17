@@ -21,13 +21,13 @@ rutas `/`, `/ruta`, `/plan`, `/guardadas`, `/carga`, emulación móvil por defec
 
 Observado (exit 0, todas las aserciones en verde):
 
-| Ruta | Rendimiento | Accesibilidad | Mejores prácticas | LCP | CLS | TBT |
-|---|---|---|---|---|---|---|
-| `/` (Tiendas) | 100 | 100 | 100 | 1046 ms | 0 | 0 ms |
-| `/ruta` | 100 | 100 | 96 | 1031 ms | 0 | 0 ms |
-| `/plan` | 100 | 100 | 96 | 1129 ms | 0 | 4 ms |
-| `/guardadas` | 100 | 100 | 96 | 1035 ms | 0 | 6 ms |
-| `/carga` | 100 | 100 | 96 | 1043 ms | 0 | 0 ms |
+| Ruta          | Rendimiento | Accesibilidad | Mejores prácticas | LCP     | CLS | TBT  |
+| ------------- | ----------- | ------------- | ----------------- | ------- | --- | ---- |
+| `/` (Tiendas) | 100         | 100           | 100               | 1046 ms | 0   | 0 ms |
+| `/ruta`       | 100         | 100           | 96                | 1031 ms | 0   | 0 ms |
+| `/plan`       | 100         | 100           | 96                | 1129 ms | 0   | 4 ms |
+| `/guardadas`  | 100         | 100           | 96                | 1035 ms | 0   | 6 ms |
+| `/carga`      | 100         | 100           | 96                | 1043 ms | 0   | 0 ms |
 
 Presupuestos verificados por aserciones (`lhci assert`, umbral error):
 categorías ≥ 0,95 · LCP ≤ 2500 ms (O2/RFC §4.2) · CLS ≤ 0,1 · TBT ≤ 200 ms
@@ -61,7 +61,7 @@ test la detecta, es decir, la auditoría falla cuando debe.
 1. **Error de consola en `/carga`** (Lighthouse `errors-in-console`, score 0 →
    mejores prácticas 96 en `/ruta`, `/plan`, `/guardadas` y `/carga`; sigue pasando el
    umbral ≥ 95). Causa exacta: `NotSupportedError: Failed to execute 'createElement' on
-   'Document': The result must not have children`, lanzada por
+'Document': The result must not have children`, lanzada por
    `document.createElement('bp-load-home')` en el chunk `carga-view-*.js`. El constructor
    de `bp-load-home` (`apps/web/src/features/load/load-home.ts:50-54`) añade un `<style>`
    en el constructor; la plataforma prohibe que un elemento creado con `createElement`

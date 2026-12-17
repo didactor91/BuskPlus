@@ -6,7 +6,11 @@
 
 const IOS_UA = /iP(hone|ad|od)/;
 
-export function isAppleLikePlatform(userAgent: string, platform: string, maxTouchPoints: number): boolean {
+export function isAppleLikePlatform(
+  userAgent: string,
+  platform: string,
+  maxTouchPoints: number,
+): boolean {
   return IOS_UA.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1);
 }
 

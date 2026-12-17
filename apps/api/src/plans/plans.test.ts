@@ -46,12 +46,32 @@ beforeAll(async () => {
   storeA2 = await seedStore(h.sql, clientA, { shopCode: '22', name: 'Plan Store 2' });
   storeB1 = await seedStore(h.sql, clientB, { shopCode: '33', name: 'Plan Store B' });
 
-  const employeeA = await seedUser(h.sql, h.config, { email: 'plan-a@example.com', password: 'pw-a', role: 'employee', name: 'Plan A' });
+  const employeeA = await seedUser(h.sql, h.config, {
+    email: 'plan-a@example.com',
+    password: 'pw-a',
+    role: 'employee',
+    name: 'Plan A',
+  });
   await linkUserClient(h.sql, employeeA, clientA);
-  const employeeB = await seedUser(h.sql, h.config, { email: 'plan-b@example.com', password: 'pw-b', role: 'employee', name: 'Plan B' });
+  const employeeB = await seedUser(h.sql, h.config, {
+    email: 'plan-b@example.com',
+    password: 'pw-b',
+    role: 'employee',
+    name: 'Plan B',
+  });
   await linkUserClient(h.sql, employeeB, clientB);
-  await seedUser(h.sql, h.config, { email: 'plan-admin@example.com', password: 'pw-admin', role: 'admin', name: 'Plan Admin' });
-  await seedUser(h.sql, h.config, { email: 'plan-driver@example.com', password: 'pw-driver', role: 'driver', name: 'Plan Driver' });
+  await seedUser(h.sql, h.config, {
+    email: 'plan-admin@example.com',
+    password: 'pw-admin',
+    role: 'admin',
+    name: 'Plan Admin',
+  });
+  await seedUser(h.sql, h.config, {
+    email: 'plan-driver@example.com',
+    password: 'pw-driver',
+    role: 'driver',
+    name: 'Plan Driver',
+  });
 
   employeeACookie = await loginCookie(app, 'plan-a@example.com', 'pw-a');
   employeeBCookie = await loginCookie(app, 'plan-b@example.com', 'pw-b');
@@ -103,7 +123,10 @@ function makeTemplatePayload(overrides: Partial<PlanTemplatePayload> = {}): Plan
         weekday: 1,
         shift: 'T',
         loadLabel: 'Ruta tarda',
-        stops: [{ storeId: storeA2, types: ['C'] }, { storeId: storeA1, types: [] }],
+        stops: [
+          { storeId: storeA2, types: ['C'] },
+          { storeId: storeA1, types: [] },
+        ],
       },
     ],
     ...overrides,
@@ -163,7 +186,10 @@ describe('GET /api/v1/plan-templates (TDD §8)', () => {
   it('scopes an employee to the templates of their own clients', async () => {
     const createdA = await post(employeeACookie, makeTemplatePayload({ name: 'A template' }));
     expect(createdA.statusCode).toBe(201);
-    const createdB = await post(employeeBCookie, makeTemplatePayload({ clientId: clientB, name: 'B template', trips: [] }));
+    const createdB = await post(
+      employeeBCookie,
+      makeTemplatePayload({ clientId: clientB, name: 'B template', trips: [] }),
+    );
     expect(createdB.statusCode).toBe(201);
 
     const mine = expectArray(await list(employeeACookie));
@@ -171,11 +197,15 @@ describe('GET /api/v1/plan-templates (TDD §8)', () => {
     expect(JSON.stringify(mine)).not.toContain('B template');
 
     const admins = expectArray(await list(adminCookie));
-    expect(new Set(admins.map((row) => row['name']))).toEqual(new Set(['A template', 'B template']));
+    expect(new Set(admins.map((row) => row['name']))).toEqual(
+      new Set(['A template', 'B template']),
+    );
   });
 
   it('returns the full contract shape with nested trips and stops', async () => {
-    const created = expectObject(await post(employeeACookie, makeTemplatePayload({ name: 'Shape' })));
+    const created = expectObject(
+      await post(employeeACookie, makeTemplatePayload({ name: 'Shape' })),
+    );
     const templateId = created['id'] as string;
 
     const mine = expectArray(await list(employeeACookie));
@@ -187,7 +217,13 @@ describe('GET /api/v1/plan-templates (TDD §8)', () => {
 
     const trips = (template ?? {})['trips'] as readonly Record<string, unknown>[];
     expect(trips).toHaveLength(2);
-    expect(trips[0]).toMatchObject({ weekday: 1, shift: 'M', position: 0, kind: 'ruta', loadLabel: 'Ruta matí' });
+    expect(trips[0]).toMatchObject({
+      weekday: 1,
+      shift: 'M',
+      position: 0,
+      kind: 'ruta',
+      loadLabel: 'Ruta matí',
+    });
     expect(trips[1]).toMatchObject({ weekday: 1, shift: 'T', position: 0 });
 
     const stops = (trips[1] ?? {})['stops'] as readonly Record<string, unknown>[];
@@ -202,26 +238,34 @@ describe('GET /api/v1/plan-templates (TDD §8)', () => {
 
 describe('POST /api/v1/plan-templates (TDD §8)', () => {
   it('creates a template for an allowed client and audits it', async () => {
-    const response = await post(employeeACookie, makeTemplatePayload({ name: 'Audit me', routeNo: 7, truckId: null }));
+    const response = await post(
+      employeeACookie,
+      makeTemplatePayload({ name: 'Audit me', routeNo: 7, truckId: null }),
+    );
 
     expect(response.statusCode).toBe(201);
     const body = expectObject(response);
     expect(body).toMatchObject({ clientId: clientA, name: 'Audit me', routeNo: 7, truckId: null });
     expect(UUID_RE.test(String(body['id']))).toBe(true);
 
-    const audits = await h.sql<{ action: string; entity: string }[]>`SELECT action, entity FROM audit_log WHERE entity = 'plan_template' AND entity_id = ${String(body['id'])}`;
+    const audits = await h.sql<
+      { action: string; entity: string }[]
+    >`SELECT action, entity FROM audit_log WHERE entity = 'plan_template' AND entity_id = ${String(body['id'])}`;
     expect(audits.map((row) => row.action)).toEqual(['plan_template.created']);
   });
 
   it('derives trip positions per weekday+shift from the array order', async () => {
-    const response = await post(employeeACookie, makeTemplatePayload({
-      name: 'Positions',
-      trips: [
-        { weekday: 2, shift: 'M', loadLabel: null, stops: [] },
-        { weekday: 2, shift: 'M', loadLabel: null, stops: [] },
-        { weekday: 2, shift: 'T', loadLabel: null, stops: [] },
-      ],
-    }));
+    const response = await post(
+      employeeACookie,
+      makeTemplatePayload({
+        name: 'Positions',
+        trips: [
+          { weekday: 2, shift: 'M', loadLabel: null, stops: [] },
+          { weekday: 2, shift: 'M', loadLabel: null, stops: [] },
+          { weekday: 2, shift: 'T', loadLabel: null, stops: [] },
+        ],
+      }),
+    );
 
     expect(response.statusCode).toBe(201);
     const trips = expectObject(response)['trips'] as readonly Record<string, unknown>[];
@@ -235,20 +279,29 @@ describe('POST /api/v1/plan-templates (TDD §8)', () => {
   });
 
   it('validates the payload: name, weekday range, unknown truck, foreign store', async () => {
-    const badWeekday = await post(employeeACookie, makeTemplatePayload({
-      name: 'Bad weekday',
-      trips: [{ weekday: 7, shift: 'M', stops: [] }],
-    }));
+    const badWeekday = await post(
+      employeeACookie,
+      makeTemplatePayload({
+        name: 'Bad weekday',
+        trips: [{ weekday: 7, shift: 'M', stops: [] }],
+      }),
+    );
     expect(badWeekday.statusCode).toBe(400);
     expect(badWeekday.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
 
-    const unknownTruck = await post(employeeACookie, makeTemplatePayload({ name: 'Bad truck', truckId: crypto.randomUUID() }));
+    const unknownTruck = await post(
+      employeeACookie,
+      makeTemplatePayload({ name: 'Bad truck', truckId: crypto.randomUUID() }),
+    );
     expect(unknownTruck.statusCode).toBe(400);
 
-    const foreignStop = await post(employeeACookie, makeTemplatePayload({
-      name: 'Foreign stop',
-      trips: [{ weekday: 1, shift: 'M', stops: [{ storeId: storeB1, types: [] }] }],
-    }));
+    const foreignStop = await post(
+      employeeACookie,
+      makeTemplatePayload({
+        name: 'Foreign stop',
+        trips: [{ weekday: 1, shift: 'M', stops: [{ storeId: storeB1, types: [] }] }],
+      }),
+    );
     expect(foreignStop.statusCode).toBe(400);
     expect(foreignStop.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
 
@@ -267,7 +320,9 @@ describe('PATCH /api/v1/plan-templates/:id (TDD §8)', () => {
   });
 
   it('answers 404 to an employee for a template of another client (no leak)', async () => {
-    const created = expectObject(await post(adminCookie, makeTemplatePayload({ clientId: clientB, name: 'Secret B' })));
+    const created = expectObject(
+      await post(adminCookie, makeTemplatePayload({ clientId: clientB, name: 'Secret B' })),
+    );
     const templateId = created['id'] as string;
 
     const denied = await patch(employeeACookie, templateId, { name: 'hacked' });
@@ -279,7 +334,9 @@ describe('PATCH /api/v1/plan-templates/:id (TDD §8)', () => {
   });
 
   it('updates top-level fields and audits the change', async () => {
-    const created = expectObject(await post(employeeACookie, makeTemplatePayload({ name: 'Before' })));
+    const created = expectObject(
+      await post(employeeACookie, makeTemplatePayload({ name: 'Before' })),
+    );
     const templateId = created['id'] as string;
 
     const response = await patch(employeeACookie, templateId, {
@@ -289,31 +346,61 @@ describe('PATCH /api/v1/plan-templates/:id (TDD §8)', () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(expectObject(response)).toMatchObject({ id: templateId, name: 'After', routeNo: 42, truckId: null });
+    expect(expectObject(response)).toMatchObject({
+      id: templateId,
+      name: 'After',
+      routeNo: 42,
+      truckId: null,
+    });
 
-    const audits = await h.sql<{ action: string }[]>`SELECT action FROM audit_log WHERE entity = 'plan_template' AND entity_id = ${templateId}`;
-    expect(audits.map((row) => row.action)).toEqual(['plan_template.created', 'plan_template.updated']);
+    const audits = await h.sql<
+      { action: string }[]
+    >`SELECT action FROM audit_log WHERE entity = 'plan_template' AND entity_id = ${templateId}`;
+    expect(audits.map((row) => row.action)).toEqual([
+      'plan_template.created',
+      'plan_template.updated',
+    ]);
   });
 
   it('replaces the whole trip list when trips are provided', async () => {
-    const created = expectObject(await post(employeeACookie, makeTemplatePayload({ name: 'Replace' })));
+    const created = expectObject(
+      await post(employeeACookie, makeTemplatePayload({ name: 'Replace' })),
+    );
     const templateId = created['id'] as string;
 
     const response = await patch(employeeACookie, templateId, {
-      trips: [{ weekday: 5, shift: 'M', kind: 'neveras', loadLabel: 'Neveras viernes', stops: [{ storeId: storeA1, types: ['P'] }] }],
+      trips: [
+        {
+          weekday: 5,
+          shift: 'M',
+          kind: 'neveras',
+          loadLabel: 'Neveras viernes',
+          stops: [{ storeId: storeA1, types: ['P'] }],
+        },
+      ],
     });
 
     expect(response.statusCode).toBe(200);
     const trips = expectObject(response)['trips'] as readonly Record<string, unknown>[];
     expect(trips).toHaveLength(1);
-    expect(trips[0]).toMatchObject({ weekday: 5, shift: 'M', position: 0, kind: 'neveras', loadLabel: 'Neveras viernes' });
+    expect(trips[0]).toMatchObject({
+      weekday: 5,
+      shift: 'M',
+      position: 0,
+      kind: 'neveras',
+      loadLabel: 'Neveras viernes',
+    });
 
-    const rows = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM plan_trips WHERE template_id = ${templateId}`;
+    const rows = await h.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM plan_trips WHERE template_id = ${templateId}`;
     expect(first(rows).n).toBe(1);
   });
 
   it('rejects an empty patch and a foreign store in the replacement trips', async () => {
-    const created = expectObject(await post(employeeACookie, makeTemplatePayload({ name: 'Empty patch' })));
+    const created = expectObject(
+      await post(employeeACookie, makeTemplatePayload({ name: 'Empty patch' })),
+    );
     const templateId = created['id'] as string;
 
     const empty = await patch(employeeACookie, templateId, {});
@@ -327,7 +414,9 @@ describe('PATCH /api/v1/plan-templates/:id (TDD §8)', () => {
   });
 
   it('assigns a real truck, validates an unknown one and clears the trip list', async () => {
-    const created = expectObject(await post(employeeACookie, makeTemplatePayload({ name: 'Truck patch', truckId: null })));
+    const created = expectObject(
+      await post(employeeACookie, makeTemplatePayload({ name: 'Truck patch', truckId: null })),
+    );
     const templateId = created['id'] as string;
 
     const assigned = await patch(employeeACookie, templateId, { truckId: truckA });
@@ -336,7 +425,7 @@ describe('PATCH /api/v1/plan-templates/:id (TDD §8)', () => {
 
     const emptied = await patch(employeeACookie, templateId, { trips: [] });
     expect(emptied.statusCode).toBe(200);
-    expect((expectObject(emptied))['trips']).toEqual([]);
+    expect(expectObject(emptied)['trips']).toEqual([]);
 
     const mine = expectArray(await list(employeeACookie));
     const template = mine.find((row) => row['id'] === templateId);

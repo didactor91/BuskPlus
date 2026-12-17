@@ -132,9 +132,10 @@ export class BpStoreList extends BaseElement {
     const shownCount = results.length;
     const count = this.querySelector<HTMLElement>('.count');
     if (count) {
-      count.textContent = shownCount === STORES.length
-        ? `${STORES.length} tiendas`
-        : `${shownCount} ${shownCount === 1 ? 'resultado' : 'resultados'}`;
+      count.textContent =
+        shownCount === STORES.length
+          ? `${STORES.length} tiendas`
+          : `${shownCount} ${shownCount === 1 ? 'resultado' : 'resultados'}`;
     }
     const empty = this.querySelector<HTMLElement>('.empty');
     if (empty) {

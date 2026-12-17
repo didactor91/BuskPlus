@@ -55,15 +55,30 @@ beforeAll(async () => {
   storeA1 = await seedStore(h.sql, clientA, { shopCode: '01', name: 'Sync Store 1' });
   storeA2 = await seedStore(h.sql, clientA, { shopCode: '02', name: 'Sync Store 2' });
 
-  driverA = await seedUser(h.sql, h.config, { email: 'sync-a@example.com', password: 'pw-a', role: 'driver', name: 'Sync A' });
+  driverA = await seedUser(h.sql, h.config, {
+    email: 'sync-a@example.com',
+    password: 'pw-a',
+    role: 'driver',
+    name: 'Sync A',
+  });
   await linkUserClient(h.sql, driverA, clientA);
   await setUserDefaultClient(h.sql, driverA, clientA);
 
-  driverB = await seedUser(h.sql, h.config, { email: 'sync-b@example.com', password: 'pw-b', role: 'driver', name: 'Sync B' });
+  driverB = await seedUser(h.sql, h.config, {
+    email: 'sync-b@example.com',
+    password: 'pw-b',
+    role: 'driver',
+    name: 'Sync B',
+  });
   await linkUserClient(h.sql, driverB, clientA);
   await setUserDefaultClient(h.sql, driverB, clientA);
 
-  await seedUser(h.sql, h.config, { email: 'sync-admin@example.com', password: 'pw-admin', role: 'admin', name: 'Sync Admin' });
+  await seedUser(h.sql, h.config, {
+    email: 'sync-admin@example.com',
+    password: 'pw-admin',
+    role: 'admin',
+    name: 'Sync Admin',
+  });
 
   driverACookie = await loginCookie(app, 'sync-a@example.com', 'pw-a');
   driverBCookie = await loginCookie(app, 'sync-b@example.com', 'pw-b');
@@ -91,7 +106,11 @@ function createMutation(tripId: string, payload: TripPayload): SyncMutation {
   return { type: 'trip.create', id: uuidv7(), tripId, payload: body };
 }
 
-function updateMutation(tripId: string, version: number, payload: Record<string, unknown>): SyncMutation {
+function updateMutation(
+  tripId: string,
+  version: number,
+  payload: Record<string, unknown>,
+): SyncMutation {
   return { type: 'trip.update', id: uuidv7(), tripId, payload: { ...payload, version } };
 }
 
@@ -132,7 +151,10 @@ function expectResults(response: InjectResult): readonly OpResult[] {
 }
 
 /** One full outbox batch: create → update → close (returns the trip id). */
-async function runFullBatch(cookie: string, extra: { readonly kmStart?: number } = {}): Promise<string> {
+async function runFullBatch(
+  cookie: string,
+  extra: { readonly kmStart?: number } = {},
+): Promise<string> {
   const trip = makeTripPayload(truckA, {
     kmStart: extra.kmStart ?? 10_000,
     stops: [makeStop(storeA1, { docks: { A: 3 } }), makeStop(storeA2, { note: 'nota outbox' })],
@@ -163,7 +185,11 @@ describe('POST /api/v1/sync — protocol (TDD §5.3)', () => {
     const notList = await app.inject({
       method: 'POST',
       url: '/api/v1/sync',
-      headers: { 'content-type': 'application/json', 'x-csrf-token': 'test-csrf', cookie: driverACookie },
+      headers: {
+        'content-type': 'application/json',
+        'x-csrf-token': 'test-csrf',
+        cookie: driverACookie,
+      },
       payload: { mutations: 'nope' },
     });
     expect(notList.statusCode).toBe(400);
@@ -182,11 +208,24 @@ describe('POST /api/v1/sync — protocol (TDD §5.3)', () => {
   it('applies a batch of outbox mutations in order and audits applied ops', async () => {
     const tripId = await runFullBatch(driverACookie);
 
-    const rows = await h.sql<{ status: string; km_start: number; km_end: number; version: number }[]>`SELECT status, km_start, km_end, version FROM trips WHERE id = ${tripId}`;
-    expect(first(rows)).toMatchObject({ status: 'closed', km_start: 10_020, km_end: 10_120, version: 3 });
+    const rows = await h.sql<
+      { status: string; km_start: number; km_end: number; version: number }[]
+    >`SELECT status, km_start, km_end, version FROM trips WHERE id = ${tripId}`;
+    expect(first(rows)).toMatchObject({
+      status: 'closed',
+      km_start: 10_020,
+      km_end: 10_120,
+      version: 3,
+    });
 
-    const audits = await h.sql<{ action: string }[]>`SELECT action FROM audit_log WHERE entity = 'trip' AND entity_id = ${tripId} ORDER BY id`;
-    expect(audits.map((row) => row.action)).toEqual(['trip.created', 'trip.updated', 'trip.closed']);
+    const audits = await h.sql<
+      { action: string }[]
+    >`SELECT action FROM audit_log WHERE entity = 'trip' AND entity_id = ${tripId} ORDER BY id`;
+    expect(audits.map((row) => row.action)).toEqual([
+      'trip.created',
+      'trip.updated',
+      'trip.closed',
+    ]);
   });
 });
 
@@ -209,14 +248,22 @@ describe('POST /api/v1/sync — idempotent replay (ADR-007)', () => {
     const results = expectResults(replay);
     expect(results.map((row) => row.status)).toEqual(['duplicate', 'duplicate', 'duplicate']);
 
-    const trips = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM trips WHERE id = ${trip.id}`;
+    const trips = await h.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM trips WHERE id = ${trip.id}`;
     expect(first(trips).n).toBe(1);
-    const stops = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM trip_stops WHERE trip_id = ${trip.id}`;
+    const stops = await h.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM trip_stops WHERE trip_id = ${trip.id}`;
     expect(first(stops).n).toBe(2);
-    const audits = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM audit_log WHERE entity = 'trip' AND entity_id = ${trip.id}`;
+    const audits = await h.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM audit_log WHERE entity = 'trip' AND entity_id = ${trip.id}`;
     expect(first(audits).n).toBe(3); // only the first application audited
 
-    const state = await h.sql<{ version: number; km_start: number; km_end: number }[]>`SELECT version, km_start, km_end FROM trips WHERE id = ${trip.id}`;
+    const state = await h.sql<
+      { version: number; km_start: number; km_end: number }[]
+    >`SELECT version, km_start, km_end FROM trips WHERE id = ${trip.id}`;
     expect(first(state)).toEqual({ version: 3, km_start: 20_050, km_end: 20_300 });
   });
 
@@ -245,17 +292,21 @@ describe('POST /api/v1/sync — idempotent replay (ADR-007)', () => {
 describe('POST /api/v1/sync — conflict resolution by version (ADR-007)', () => {
   it('rejects a stale version with a per-op conflict and keeps the current state', async () => {
     const trip = makeTripPayload(truckA, { kmStart: 40_000 });
-    const results = expectResults(await sync(driverACookie, [
-      createMutation(trip.id, trip),
-      updateMutation(trip.id, 5, { kmStart: 40_999 }), // the trip is at version 1
-    ]));
+    const results = expectResults(
+      await sync(driverACookie, [
+        createMutation(trip.id, trip),
+        updateMutation(trip.id, 5, { kmStart: 40_999 }), // the trip is at version 1
+      ]),
+    );
     expect(results.map((row) => row.status)).toEqual(['applied', 'conflict']);
     expect(results[1]).toMatchObject({
       code: 'VERSION_CONFLICT',
       currentVersion: 1,
     });
 
-    const state = await h.sql<{ km_start: number; version: number }[]>`SELECT km_start, version FROM trips WHERE id = ${trip.id}`;
+    const state = await h.sql<
+      { km_start: number; version: number }[]
+    >`SELECT km_start, version FROM trips WHERE id = ${trip.id}`;
     expect(first(state)).toMatchObject({ km_start: 40_000, version: 1 });
 
     // leave the driver without an open trip for the later tests
@@ -274,7 +325,13 @@ describe('POST /api/v1/sync — conflict resolution by version (ADR-007)', () =>
     ];
 
     const results = expectResults(await sync(driverACookie, batch));
-    expect(results.map((row) => row.status)).toEqual(['applied', 'applied', 'conflict', 'conflict', 'duplicate']);
+    expect(results.map((row) => row.status)).toEqual([
+      'applied',
+      'applied',
+      'conflict',
+      'conflict',
+      'duplicate',
+    ]);
     expect(results[2]?.code).toBe('TRIP_CLOSED');
     expect(results[3]?.code).toBe('TRIP_CLOSED');
     // the replayed close with the SAME km_end is a duplicate, not a conflict
@@ -285,26 +342,30 @@ describe('POST /api/v1/sync — conflict resolution by version (ADR-007)', () =>
     const firstTrip = makeTripPayload(truckA, { kmStart: 60_000 });
     const secondTrip = makeTripPayload(truckA, { kmStart: 61_000 });
 
-    const results = expectResults(await sync(driverACookie, [
-      createMutation(firstTrip.id, firstTrip),
-      createMutation(secondTrip.id, secondTrip),
-      closeMutation(firstTrip.id, 60_500),
-    ]));
+    const results = expectResults(
+      await sync(driverACookie, [
+        createMutation(firstTrip.id, firstTrip),
+        createMutation(secondTrip.id, secondTrip),
+        closeMutation(firstTrip.id, 60_500),
+      ]),
+    );
     expect(results.map((row) => row.status)).toEqual(['applied', 'conflict', 'applied']);
     expect(results[1]?.code).toBe('TRIP_OPEN_CONFLICT');
   });
 });
 
 describe('POST /api/v1/sync — authorization and validation per op', () => {
-  it('rejects mutations on another driver\'s trip without touching it', async () => {
+  it("rejects mutations on another driver's trip without touching it", async () => {
     const trip = makeTripPayload(truckA, { kmStart: 70_000 });
     await sync(driverACookie, [createMutation(trip.id, trip)]);
 
-    const results = expectResults(await sync(driverBCookie, [
-      createMutation(trip.id, trip),
-      updateMutation(trip.id, 1, { kmStart: 70_100 }),
-      closeMutation(trip.id, 70_200),
-    ]));
+    const results = expectResults(
+      await sync(driverBCookie, [
+        createMutation(trip.id, trip),
+        updateMutation(trip.id, 1, { kmStart: 70_100 }),
+        closeMutation(trip.id, 70_200),
+      ]),
+    );
     // the create replay hits a foreign trip id: rejected without disclosure
     expect(results[0]).toMatchObject({ status: 'rejected', code: 'TRIP_ID_CONFLICT' });
     for (const result of results.slice(1)) {
@@ -312,7 +373,9 @@ describe('POST /api/v1/sync — authorization and validation per op', () => {
       expect(result.code).toBe('FORBIDDEN');
     }
 
-    const state = await h.sql<{ version: number; km_start: number; status: string }[]>`SELECT version, km_start, status FROM trips WHERE id = ${trip.id}`;
+    const state = await h.sql<
+      { version: number; km_start: number; status: string }[]
+    >`SELECT version, km_start, status FROM trips WHERE id = ${trip.id}`;
     expect(first(state)).toEqual({ version: 1, km_start: 70_000, status: 'open' });
 
     // leave the driver without an open trip for the later tests
@@ -322,10 +385,12 @@ describe('POST /api/v1/sync — authorization and validation per op', () => {
 
   it('reports unknown trips as conflicts and validates payloads per op', async () => {
     const ghost = uuidv7();
-    const results = expectResults(await sync(driverACookie, [
-      updateMutation(ghost, 1, { kmStart: 1 }),
-      closeMutation(ghost, 2),
-    ]));
+    const results = expectResults(
+      await sync(driverACookie, [
+        updateMutation(ghost, 1, { kmStart: 1 }),
+        closeMutation(ghost, 2),
+      ]),
+    );
     expect(results.map((row) => row.status)).toEqual(['conflict', 'conflict']);
     expect(results[0]?.code).toBe('TRIP_NOT_FOUND');
 
@@ -337,7 +402,10 @@ describe('POST /api/v1/sync — authorization and validation per op', () => {
   });
 
   it('validates stores of created stops against the driver client', async () => {
-    const foreign = await seedStore(h.sql, (await seedClient(h.sql, 'Sync Client B')), { shopCode: '99', name: 'Sync Foreign' });
+    const foreign = await seedStore(h.sql, await seedClient(h.sql, 'Sync Client B'), {
+      shopCode: '99',
+      name: 'Sync Foreign',
+    });
     const trip = makeTripPayload(truckA, { kmStart: 80_000, stops: [makeStop(foreign)] });
 
     const results = expectResults(await sync(driverACookie, [createMutation(trip.id, trip)]));
@@ -347,21 +415,30 @@ describe('POST /api/v1/sync — authorization and validation per op', () => {
   it('uses stops payloads with ids, carts, done flags and docks verbatim', async () => {
     const trip = makeTripPayload(truckA, {
       kmStart: 90_000,
-      stops: [makeStop(storeA1, { carts: 8, done: true, types: ['P', 'V'], docks: { C: 2, D: 9 } })],
+      stops: [
+        makeStop(storeA1, { carts: 8, done: true, types: ['P', 'V'], docks: { C: 2, D: 9 } }),
+      ],
     });
     const results = expectResults(await sync(driverACookie, [createMutation(trip.id, trip)]));
     expect(results[0]?.status).toBe('applied');
 
-    const stops = await h.sql<{ carts: number; done: boolean; types: string[] }[]>`SELECT carts, done, types FROM trip_stops WHERE trip_id = ${trip.id}`;
+    const stops = await h.sql<
+      { carts: number; done: boolean; types: string[] }[]
+    >`SELECT carts, done, types FROM trip_stops WHERE trip_id = ${trip.id}`;
     expect(first(stops)).toMatchObject({ carts: 8, done: true, types: ['P', 'V'] });
     const firstStopId = (trip.stops as readonly StopPayload[])[0]?.id;
     if (firstStopId === undefined) {
       throw new Error('expected the payload to carry a stop id');
     }
-    const docks = await h.sql<{ dock: string; carts: number }[]>`SELECT dock, carts FROM trip_stop_docks
+    const docks = await h.sql<
+      { dock: string; carts: number }[]
+    >`SELECT dock, carts FROM trip_stop_docks
       WHERE trip_stop_id = ${firstStopId}
       ORDER BY dock`;
-    expect(docks).toEqual([{ dock: 'C', carts: 2 }, { dock: 'D', carts: 9 }]);
+    expect(docks).toEqual([
+      { dock: 'C', carts: 2 },
+      { dock: 'D', carts: 9 },
+    ]);
 
     // leave the driver without an open trip for later tests
     const closed = expectResults(await sync(driverACookie, [closeMutation(trip.id, 90_100)]));
@@ -391,9 +468,11 @@ describe('POST /api/v1/sync — content-based replay fallback (ADR-007)', () => 
     const firstRun = expectResults(await sync(driverACookie, [createMutation(trip.id, trip)]));
     expect(firstRun[0]?.status).toBe('applied');
 
-    const foreign = expectResults(await sync(driverACookie, [
-      createMutation(trip.id, { ...trip, clientId: crypto.randomUUID() }),
-    ]));
+    const foreign = expectResults(
+      await sync(driverACookie, [
+        createMutation(trip.id, { ...trip, clientId: crypto.randomUUID() }),
+      ]),
+    );
     expect(foreign[0]).toMatchObject({ status: 'conflict', code: 'TRIP_EXISTS' });
 
     const cleanup = expectResults(await sync(driverACookie, [closeMutation(trip.id, 52_100)]));
@@ -402,7 +481,9 @@ describe('POST /api/v1/sync — content-based replay fallback (ADR-007)', () => 
 
   it('duplicates an update replay whose version-1 content already matches the stored trip', async () => {
     const trip = makeTripPayload(truckA, { kmStart: 53_000 });
-    expect(expectResults(await sync(driverACookie, [createMutation(trip.id, trip)]))[0]?.status).toBe('applied');
+    expect(
+      expectResults(await sync(driverACookie, [createMutation(trip.id, trip)]))[0]?.status,
+    ).toBe('applied');
 
     const patch = { kmStart: 53_500 };
     const firstRun = expectResults(await sync(driverACookie, [updateMutation(trip.id, 1, patch)]));

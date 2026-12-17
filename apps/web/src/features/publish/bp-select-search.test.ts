@@ -170,7 +170,9 @@ describe('bp-select-search', () => {
     const el = makeSelect({ options: OPTIONS, value: 't-2' });
     await settled();
     input(el).dispatchEvent(new Event('input'));
-    const selected = optionEls(el).find((option) => option.getAttribute('aria-selected') === 'true');
+    const selected = optionEls(el).find(
+      (option) => option.getAttribute('aria-selected') === 'true',
+    );
     expect(selected?.textContent).toBe('2222 BCD');
   });
 

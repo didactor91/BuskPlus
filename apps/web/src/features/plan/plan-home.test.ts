@@ -55,10 +55,20 @@ describe('bp-plan-home', () => {
       day: 2,
       shift: 'M',
       entries: {
-        '2M': [{ name: 'Martes mañana', load: '', note: '', kind: 'ruta', stops: [{ storeId: '28', types: ['C'] }] }],
+        '2M': [
+          {
+            name: 'Martes mañana',
+            load: '',
+            note: '',
+            kind: 'ruta',
+            stops: [{ storeId: '28', types: ['C'] }],
+          },
+        ],
       },
     });
-    const items = [...planWeek(home).querySelectorAll('[data-plan-entry]')].map((li) => li.textContent);
+    const items = [...planWeek(home).querySelectorAll('[data-plan-entry]')].map(
+      (li) => li.textContent,
+    );
     expect(items).toEqual(['1. Martes mañana']);
     localStorage.removeItem(ROUTE_KEY);
   });

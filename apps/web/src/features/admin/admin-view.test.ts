@@ -4,9 +4,10 @@ import '../../app/views/admin-view.js';
 import type { AdminFetchLike } from './admin-data.js';
 import type { BpAdminView } from '../../app/views/admin-view.js';
 
-const settled = (): Promise<void> => new Promise((resolve) => {
-  setTimeout(resolve, 0);
-});
+const settled = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 
 const CLIENT_ROWS: readonly Record<string, unknown>[] = Array.from({ length: 12 }, (_, index) => ({
   id: `c${index}`,
@@ -48,8 +49,8 @@ function selectorOf(view: BpAdminView): HTMLElement {
 }
 
 function dataCells(table: HTMLElement): string[] {
-  return [...table.querySelectorAll('tbody td:not(.bp-cell-actions)')].map(
-    (cell) => (cell.textContent ?? '').trim(),
+  return [...table.querySelectorAll('tbody td:not(.bp-cell-actions)')].map((cell) =>
+    (cell.textContent ?? '').trim(),
   );
 }
 
@@ -73,9 +74,14 @@ describe('bp-admin-view', () => {
     expect(view.querySelector('h2')?.hasAttribute('data-focus')).toBe(true);
     const selector = selectorOf(view);
     const options = JSON.parse(selector.getAttribute('options') ?? '[]') as { value: string }[];
-    expect(options.map((option) => option.value)).toEqual(
-      ['clients', 'trucks', 'users', 'stores', 'facilities', 'refuels'],
-    );
+    expect(options.map((option) => option.value)).toEqual([
+      'clients',
+      'trucks',
+      'users',
+      'stores',
+      'facilities',
+      'refuels',
+    ]);
     expect(calls[0]).toContain('/api/v1/admin/clients');
     // Pagination: 12 rows split into pages of ten.
     const table = dataTableOf(view);
@@ -106,7 +112,9 @@ describe('bp-admin-view', () => {
 
     expect(calls.at(-1)).toContain('/api/v1/admin/trucks');
     const table = dataTableOf(view);
-    expect([...table.querySelectorAll('thead th')].some((th) => th.textContent?.includes('Matrícula'))).toBe(true);
+    expect(
+      [...table.querySelectorAll('thead th')].some((th) => th.textContent?.includes('Matrícula')),
+    ).toBe(true);
     expect(dataCells(table)).toEqual(['1234-AAA', '', 'Sí']);
   });
 

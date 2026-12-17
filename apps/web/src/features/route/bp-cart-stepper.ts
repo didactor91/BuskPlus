@@ -52,8 +52,11 @@ export class BpCartStepper extends BaseElement {
     return TAG;
   }
 
-
-  protected override onAttribute(name: string, _oldValue: string | null, newValue: string | null): void {
+  protected override onAttribute(
+    name: string,
+    _oldValue: string | null,
+    newValue: string | null,
+  ): void {
     const parsed = newValue === null ? Number.NaN : Number.parseInt(newValue, 10);
     if (name === 'value') this.#value = Number.isInteger(parsed) ? parsed : 0;
     else if (name === 'min') this.#min = Number.isInteger(parsed) ? parsed : 0;

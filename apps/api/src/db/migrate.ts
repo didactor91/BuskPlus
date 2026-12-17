@@ -26,7 +26,10 @@ export function defaultMigrationsDir(): string {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../migrations');
 }
 
-export async function migrate(sql: Sql, options: MigrationOptions = {}): Promise<MigrationRunResult> {
+export async function migrate(
+  sql: Sql,
+  options: MigrationOptions = {},
+): Promise<MigrationRunResult> {
   const dir = options.dir ?? defaultMigrationsDir();
 
   await sql`CREATE TABLE IF NOT EXISTS schema_migrations (

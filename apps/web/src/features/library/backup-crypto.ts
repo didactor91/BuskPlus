@@ -88,7 +88,9 @@ const deriveKey = async (
   provider: CryptoProvider,
   usage: KeyUsage[],
 ): Promise<CryptoKey> => {
-  const base = await provider.subtle.importKey('raw', utf8(passphrase), 'PBKDF2', false, ['deriveKey']);
+  const base = await provider.subtle.importKey('raw', utf8(passphrase), 'PBKDF2', false, [
+    'deriveKey',
+  ]);
   return provider.subtle.deriveKey(
     { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
     base,
@@ -104,12 +106,19 @@ export const encryptJson = async (
   provider: CryptoProvider | null = defaultCryptoProvider(),
 ): Promise<string> => {
   if (provider === null) {
-    throw new BackupCryptoError('backup.crypto.unavailable', 'La cifra no está disponible en este navegador.');
+    throw new BackupCryptoError(
+      'backup.crypto.unavailable',
+      'La cifra no está disponible en este navegador.',
+    );
   }
   const salt = provider.getRandomValues(new Uint8Array(16)) as Uint8Array<ArrayBuffer>;
   const iv = provider.getRandomValues(new Uint8Array(12)) as Uint8Array<ArrayBuffer>;
   const key = await deriveKey(passphrase, salt, PBKDF2_ITERATIONS, provider, ['encrypt']);
-  const cipher = await provider.subtle.encrypt({ name: 'AES-GCM', iv }, key, utf8(JSON.stringify(value)));
+  const cipher = await provider.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    key,
+    utf8(JSON.stringify(value)),
+  );
   const envelope: EncryptedEnvelope = {
     app: BACKUP_CRYPTO_APP,
     v: 1,
@@ -131,7 +140,10 @@ export const decryptJson = async (
   provider: CryptoProvider | null = defaultCryptoProvider(),
 ): Promise<unknown> => {
   if (provider === null) {
-    throw new BackupCryptoError('backup.crypto.unavailable', 'La cifra no está disponible en este navegador.');
+    throw new BackupCryptoError(
+      'backup.crypto.unavailable',
+      'La cifra no está disponible en este navegador.',
+    );
   }
   let envelope: unknown;
   try {
@@ -140,11 +152,16 @@ export const decryptJson = async (
     throw new BackupCryptoError('backup.crypto.format', 'El archivo cifrado no es un JSON válido.');
   }
   if (!isEncryptedBackup(envelope)) {
-    throw new BackupCryptoError('backup.crypto.format', 'El archivo no lleva la cabecera de copia cifrada.');
+    throw new BackupCryptoError(
+      'backup.crypto.format',
+      'El archivo no lleva la cabecera de copia cifrada.',
+    );
   }
   const enc = (envelope as EncryptedEnvelope)['enc'];
   const iterations =
-    typeof enc['iterations'] === 'number' && Number.isInteger(enc['iterations']) && enc['iterations'] >= 1
+    typeof enc['iterations'] === 'number' &&
+    Number.isInteger(enc['iterations']) &&
+    enc['iterations'] >= 1
       ? enc['iterations']
       : 0;
   if (iterations === 0) {
@@ -164,18 +181,27 @@ export const decryptJson = async (
   try {
     key = await deriveKey(passphrase, salt, iterations, provider, ['decrypt']);
   } catch {
-    throw new BackupCryptoError('backup.crypto.key', 'No se pudo derivar la clave con esa contraseña.');
+    throw new BackupCryptoError(
+      'backup.crypto.key',
+      'No se pudo derivar la clave con esa contraseña.',
+    );
   }
   let plain: ArrayBuffer;
   try {
     plain = await provider.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
   } catch {
     // AES-GCM fails closed on a wrong passphrase or tampered payload.
-    throw new BackupCryptoError('backup.crypto.passphrase', 'Contraseña incorrecta o copia dañada.');
+    throw new BackupCryptoError(
+      'backup.crypto.passphrase',
+      'Contraseña incorrecta o copia dañada.',
+    );
   }
   try {
     return JSON.parse(fromUtf8(plain)) as unknown;
   } catch {
-    throw new BackupCryptoError('backup.crypto.format', 'La copia descifrada no es un JSON válido.');
+    throw new BackupCryptoError(
+      'backup.crypto.format',
+      'La copia descifrada no es un JSON válido.',
+    );
   }
 };

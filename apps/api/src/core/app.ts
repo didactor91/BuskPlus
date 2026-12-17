@@ -103,15 +103,12 @@ export function buildApp(config: AppConfig, options: AppOptions = {}): FastifyIn
     request.log.error({ err: error, request_id: request.id }, 'request failed');
     const parsed = appErrorSchema.safeParse(problem);
     if (!parsed.success) {
-      reply
-        .status(500)
-        .type('application/problem+json')
-        .send({
-          type: 'about:blank',
-          title: 'Internal Server Error',
-          status: 500,
-          code: 'INTERNAL_ERROR',
-        });
+      reply.status(500).type('application/problem+json').send({
+        type: 'about:blank',
+        title: 'Internal Server Error',
+        status: 500,
+        code: 'INTERNAL_ERROR',
+      });
       return;
     }
     reply.status(parsed.data.status).type('application/problem+json').send(parsed.data);
