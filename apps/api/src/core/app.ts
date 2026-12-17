@@ -58,6 +58,9 @@ export function buildApp(config: AppConfig, options: AppOptions = {}): FastifyIn
     ...loggerOptions,
     genReqId: () => randomUUID(),
     bodyLimit: 1_048_576,
+    // Caddy reverse proxy runs on loopback/private network: trust those
+    // peers so request.ip is the client address for rate limiting (TDD §9).
+    trustProxy: 'loopback,uniquelocal',
   });
 
   app.decorate('readiness', readiness);

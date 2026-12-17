@@ -140,8 +140,14 @@ jobs:
 
       - name: Pre-flight (falla sin tocar servicios si falta configuración)
         run: |
-          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
-            "$SSH_USER@$SSH_HOST" "cd '$DEPLOY_DIR/infra' && bash scripts/preflight.sh"
+          if ! ssh -i ~/.ssh/deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+              "$SSH_USER@$SSH_HOST" "cd '$DEPLOY_DIR/infra' && bash scripts/preflight.sh"; then
+            if [ -z "${ROLLBACK_TAG}" ]; then
+              ssh -i ~/.ssh/deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+                "$SSH_USER@$SSH_HOST" "cd '$DEPLOY_DIR/infra' && if [ -d web-dist.prev ]; then rm -rf web-dist && cp -a web-dist.prev web-dist; fi"
+            fi
+            exit 1
+          fi
 
       - name: Deploy (o rollback por etiqueta) — migraciones antes de la API
         run: |

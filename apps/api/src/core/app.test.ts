@@ -176,3 +176,20 @@ describe('process entry (apps/api/src/index.ts)', () => {
     expect(String(failure?.stderr)).toMatch(/PORT/i);
   });
 });
+
+describe('trustProxy (one reverse-proxy hop)', () => {
+  it('takes request.ip from the forwarded client address and keeps direct calls', async () => {
+    const app = makeApp();
+    app.get('/client-ip', async (request) => ({ ip: request.ip }));
+
+    const forwarded = await app.inject({
+      method: 'GET',
+      url: '/client-ip',
+      headers: { 'x-forwarded-for': '203.0.113.7' },
+    });
+    expect(forwarded.json()).toEqual({ ip: '203.0.113.7' });
+
+    const direct = await app.inject({ method: 'GET', url: '/client-ip' });
+    expect(direct.json()).toEqual({ ip: '127.0.0.1' });
+  });
+});
