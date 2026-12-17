@@ -42,6 +42,10 @@ export class BpRefuelHome extends BaseElement {
     if (form !== null) form.trucks = orderedTrucks(this.#context);
   }
 
+  get context(): DriverContext {
+    return this.#context;
+  }
+
   override connectedCallback(): void {
     if (!this.querySelector(':scope > style')) {
       const style = document.createElement('style');
