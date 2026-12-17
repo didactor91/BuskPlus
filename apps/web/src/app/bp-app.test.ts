@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import './bp-app.js';
 import type { BpApp } from './bp-app.js';
 
@@ -9,6 +9,7 @@ function makeApp(initial?: string): BpApp {
   history.replaceState(null, '', initial ?? '/');
   const el = document.createElement('bp-app') as BpApp;
   document.body.append(el);
+  apps.push(el);
   return el;
 }
 
@@ -35,6 +36,14 @@ function selectedTabLabel(app: BpApp): string | null {
   );
   return button?.textContent ?? null;
 }
+
+const apps: BpApp[] = [];
+
+afterEach(async () => {
+  for (const el of apps.splice(0)) el.remove();
+  history.replaceState(null, '', '/');
+  await new Promise<void>((resolve) => setTimeout(resolve, 20));
+});
 
 async function mountView(app: BpApp, tag: string): Promise<void> {
   const outlet = app.querySelector('.bp-outlet');
