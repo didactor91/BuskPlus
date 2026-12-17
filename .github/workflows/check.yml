@@ -8,6 +8,22 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: buskplu
+          POSTGRES_PASSWORD: buskplu
+          POSTGRES_DB: buskplu_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TEST_DATABASE_URL: postgres://buskplu:buskplu@localhost:5432/buskplu_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
