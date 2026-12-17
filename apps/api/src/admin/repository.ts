@@ -812,7 +812,7 @@ export interface RefuelFilter {
 }
 
 /** Shared, fully parameterized WHERE of the refuel list queries. */
-function refuelConditions(handle: Sql, filter: RefuelFilter) {
+function refuelConditions(handle: Db, filter: RefuelFilter) {
   return handle`WHERE (${filter.driverId}::uuid IS NULL OR driver_id = ${filter.driverId}::uuid)
     AND (${filter.from}::date IS NULL OR refuel_date >= ${filter.from}::date)
     AND (${filter.to}::date IS NULL OR refuel_date <= ${filter.to}::date)`;
