@@ -120,6 +120,12 @@ jobs:
           printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
 
+      - name: Archive current static release
+        if: ${{ inputs.rollback_image_tag == '' }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+            "$SSH_USER@$SSH_HOST" "cd '$DEPLOY_DIR/infra' && if [ -d web-dist ]; then rm -rf web-dist.prev && cp -a web-dist web-dist.prev; fi"
+
       # Nunca --delete sobre infra/: en el servidor viven ficheros que no
       # están en el repo (infra/.env, caddy/sites/buskplu.caddy).
       - name: Sync infra and web dist
