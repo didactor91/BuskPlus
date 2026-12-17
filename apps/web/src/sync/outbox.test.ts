@@ -7,7 +7,13 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { indexedDbAdapter, idbClear } from '../storage/indexeddb.js';
-import { OUTBOX_SNAPSHOT_KEY, createOutbox, createOutboxPersistence } from './outbox.js';
+import {
+  OUTBOX_SNAPSHOT_KEY,
+  createOutbox,
+  createOutboxPersistence,
+  type OutboxPersistence,
+  type OutboxRecord,
+} from './outbox.js';
 import { createUuidV7 } from './uuid7.js';
 
 const TRIP_ID = createUuidV7();
@@ -152,5 +158,41 @@ describe('createOutboxPersistence', () => {
       },
     ]);
     expect((await persistence.load()).length).toBe(1);
+  });
+});
+
+describe('createOutbox · cross-instance writes', () => {
+  it('serializes snapshot updates from two instances through the shared lock', async () => {
+    let stored: OutboxRecord[] = [];
+    const persistence: OutboxPersistence = {
+      load: async () => {
+        const snapshot = stored;
+        await new Promise<void>((resolve) => setTimeout(resolve, 1));
+        return snapshot;
+      },
+      save: async (records) => {
+        stored = [...records];
+      },
+    };
+    let mutex: Promise<unknown> = Promise.resolve();
+    const lock = async <T>(run: () => Promise<T>): Promise<T> => {
+      const next = mutex.then(run, run);
+      mutex = next.then(
+        () => undefined,
+        () => undefined,
+      );
+      return next;
+    };
+    const first = createOutbox({ persistence, lock });
+    const second = createOutbox({ persistence, lock });
+
+    await Promise.all([
+      first.enqueue({ type: 'trip.create', tripId: TRIP_ID, payload: createPayload() }),
+      second.enqueue({ type: 'trip.update', tripId: TRIP_ID, payload: updatePayload() }),
+    ]);
+
+    const records = await first.records();
+    expect(records.map((record) => record.type).sort()).toEqual(['trip.create', 'trip.update']);
+    expect(new Set(records.map((record) => record.id)).size).toBe(2);
   });
 });

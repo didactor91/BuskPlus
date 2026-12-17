@@ -106,10 +106,22 @@ export function createOutboxPersistence(): OutboxPersistence {
   };
 }
 
+type OutboxLock = <T>(run: () => Promise<T>) => Promise<T>;
+
+const defaultLock: OutboxLock = (run) => {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (locks !== undefined && locks !== null) {
+    return locks.request('buskplu-outbox', () => run());
+  }
+  return run();
+};
+
 export interface OutboxDeps {
   readonly persistence?: OutboxPersistence;
   readonly now?: () => number;
   readonly uuid?: () => string;
+  /** Cross-tab critical-section lock; defaults to the Web Locks API. */
+  readonly lock?: OutboxLock;
 }
 
 export interface Outbox {
@@ -129,12 +141,15 @@ export function createOutbox(deps: OutboxDeps = {}): Outbox {
   const persistence = deps.persistence ?? createOutboxPersistence();
   const now = deps.now ?? (() => Date.now());
   const uuid = deps.uuid ?? (() => createUuidV7());
+  const lock = deps.lock ?? defaultLock;
 
   // All mutations of the snapshot are serialized so concurrent enqueues
-  // never lose a record to a read-modify-write race.
+  // never lose a record to a read-modify-write race, inside this instance
+  // (promise chain) and across tabs (shared lock over the fixed snapshot key).
   let chain: Promise<unknown> = Promise.resolve();
   const serialized = <T>(operation: () => Promise<T>): Promise<T> => {
-    const run = chain.then(operation, operation);
+    const guarded = (): Promise<T> => lock(operation);
+    const run = chain.then(guarded, guarded);
     chain = run.then(
       () => undefined,
       () => undefined,

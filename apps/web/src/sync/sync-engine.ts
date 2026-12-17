@@ -72,6 +72,8 @@ export interface SyncEngineOptions {
   readonly isOnline?: () => boolean;
   /** Listener target for the `online` reconnect; defaults to `window`. */
   readonly onlineTarget?: OnlineEventTarget | null;
+  /** Receives flushed summaries from automatic retries and online reconnects. */
+  readonly onBackgroundFlush?: (summary: FlushSummary) => void;
 }
 
 export interface SyncEngine {
@@ -114,10 +116,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     void delay(delayMs).then(() => {
       if (stopped || generation !== retryGeneration) return;
       void flush()
-        .then((result) => {
-          // Another flush held the engine; try again after the base wait.
-          if (result.kind === 'busy') scheduleRetry(baseDelayMs);
-        })
+        .then(reportBackground)
         .catch(() => undefined);
     });
   };
@@ -240,6 +239,20 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     }
   };
 
+  /**
+   * Background flushes drop nothing silently: retry/reschedule busy flushes
+   * and hand conflicts or rejections to the caller-supplied listener.
+   */
+  const reportBackground = (result: FlushResult): void => {
+    if (result.kind === 'busy') {
+      scheduleRetry(baseDelayMs);
+      return;
+    }
+    if (result.kind === 'flushed' && (result.conflicts.length > 0 || result.rejected.length > 0)) {
+      options.onBackgroundFlush?.(result);
+    }
+  };
+
   return {
     flush,
     start: () => {
@@ -247,7 +260,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       const target = options.onlineTarget !== undefined ? options.onlineTarget : defaultOnlineTarget();
       if (target === null || onlineTarget !== null) return;
       handleOnline = () => {
-        void flush({ force: true }).catch(() => undefined);
+        void flush({ force: true }).then(reportBackground).catch(() => undefined);
       };
       target.addEventListener('online', handleOnline);
       onlineTarget = target;

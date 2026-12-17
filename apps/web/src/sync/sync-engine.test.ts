@@ -12,7 +12,12 @@ import type { SyncOpResult, SyncRequest, SyncResponse } from '../api/contracts.j
 import { ApiNetworkError } from '../api/errors.js';
 import { idbClear } from '../storage/indexeddb.js';
 import { createOutbox, type Outbox } from './outbox.js';
-import { createSyncEngine, type FlushResult, type SyncApi } from './sync-engine.js';
+import {
+  createSyncEngine,
+  type FlushResult,
+  type FlushSummary,
+  type SyncApi,
+} from './sync-engine.js';
 import { createUuidV7 } from './uuid7.js';
 
 const TRIP_ID = createUuidV7();
@@ -349,5 +354,44 @@ describe('sync engine · per-op results (ADR-007)', () => {
     expect(result.rejected).toHaveLength(1);
     expect(result.rejected[0]).toMatchObject({ code: 'VALIDATION_ERROR' });
     expect(await fixture.outbox.count()).toBe(0);
+  });
+});
+
+describe('sync engine · background retries', () => {
+  it('surfaces conflicts found by an automatic retry to the background callback', async () => {
+    let attempt = 0;
+    const received: FlushSummary[] = [];
+    const fixture = makeEngine({
+      respond: (request) => {
+        attempt += 1;
+        const first = request.mutations[0];
+        if (first === undefined) throw new Error('expected one mutation');
+        if (attempt === 1) return offlineError();
+        return {
+          results: [
+            {
+              id: first.id,
+              tripId: first.tripId,
+              type: first.type,
+              status: 'conflict' as const,
+              code: 'VERSION_CONFLICT',
+              currentVersion: 4,
+            },
+          ],
+        };
+      },
+      onBackgroundFlush: (summary) => received.push(summary),
+    });
+
+    await enqueueCreate(fixture.outbox);
+    await fixture.engine.flush();
+    fixture.backoff.releaseNext();
+    await settle();
+
+    expect(fixture.calls).toHaveLength(2);
+    expect(received).toHaveLength(1);
+    expect(received[0]?.conflicts[0]?.currentVersion).toBe(4);
+    expect(await fixture.outbox.count()).toBe(0);
+    fixture.engine.stop();
   });
 });
