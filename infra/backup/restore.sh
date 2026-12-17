@@ -96,11 +96,25 @@ if [ "$EXISTS" != "1" ]; then
   msg "created database $TARGET_DB"
 fi
 
-# ── decrypt in a stream straight into psql (no plaintext dump on disk) ────────
-if [ -n "$ROOT_URL" ]; then
-  age -d -i "$AGE_IDENTITY" "$FILE" | psql -v ON_ERROR_STOP=1 -1 -q "$DATABASE_URL" >/dev/null
-else
-  age -d -i "$AGE_IDENTITY" "$FILE" | psql -v ON_ERROR_STOP=1 -1 -q -d "$TARGET_DB" >/dev/null
+# ── decrypt to a private temp file and validate BEFORE touching the DB ────────
+# Decryption success and non-empty output are checked first so a corrupt or
+# truncated backup can never leave a partially committed restore. The file
+# lives only in the ephemeral container under umask 077 and is removed after.
+umask 077
+PLAIN_DIR="$(mktemp -d)"
+PLAIN="$PLAIN_DIR/dump.sql"
+trap 'rm -rf "$PLAIN_DIR"' EXIT INT TERM
+
+if ! age -d -i "$AGE_IDENTITY" "$FILE" >"$PLAIN"; then
+  die "age decryption failed"
 fi
+[ -s "$PLAIN" ] || die "decrypted dump is empty"
+
+if [ -n "$ROOT_URL" ]; then
+  psql -v ON_ERROR_STOP=1 -1 -q "$DATABASE_URL" -f "$PLAIN" >/dev/null
+else
+  psql -v ON_ERROR_STOP=1 -1 -q -d "$TARGET_DB" -f "$PLAIN" >/dev/null
+fi
+rm -f "$PLAIN"
 
 msg "restored $FILE into $TARGET_DB"

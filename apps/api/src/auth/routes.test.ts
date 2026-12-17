@@ -620,22 +620,30 @@ describe('login attempt budgets (TDD §9)', () => {
     expect(blocked.statusCode).toBe(429);
   });
 
-  it('limits attempts per email across different client IPs', async () => {
-    const app = makeAuthApp(h, { loginEmailAttempts: { windowMs: 60_000, max: 2 } });
+  it('keeps the budget per IP+email so another IP cannot be locked out with it', async () => {
+    const app = makeAuthApp(h, { loginAttempts: { windowMs: 60_000, max: 2 } });
 
-    for (const remoteAddress of ['10.0.0.11', '10.0.0.12']) {
+    for (let i = 0; i < 2; i += 1) {
       const attempt = await callLogin(app, {
-        email: 'spray@example.com',
+        email: 'isolation@example.com',
         password: 'x',
-        remoteAddress,
+        remoteAddress: '10.0.0.11',
       });
       expect(attempt.statusCode).toBe(401);
     }
     const blocked = await callLogin(app, {
-      email: 'spray@example.com',
+      email: 'isolation@example.com',
       password: 'x',
-      remoteAddress: '10.0.0.13',
+      remoteAddress: '10.0.0.11',
     });
     expect(blocked.statusCode).toBe(429);
+
+    // No global per-email lockout: a different network is still evaluated.
+    const otherIp = await callLogin(app, {
+      email: 'isolation@example.com',
+      password: 'x',
+      remoteAddress: '10.0.0.12',
+    });
+    expect(otherIp.statusCode).toBe(401);
   });
 });

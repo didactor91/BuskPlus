@@ -6,9 +6,11 @@
  *   failure message for unknown emails, wrong passwords and inactive users
  *   (no user enumeration), with an argon2 verification burned in the unknown
  *   -email case so response timing does not leak account existence either.
- * - Failed attempts are rate limited per IP+email and per email (across IPs);
- *   attempts are reserved before argon2 so concurrency cannot bypass them;
- *   all of `/auth/*` is rate limited per IP. Success resets the counters.
+ * - Failed attempts are rate limited per IP+email (never a global email
+ *   lockout: prevents targeted account-availability DoS); attempts are
+ *   reserved before argon2 so concurrency cannot bypass them and are refunded
+ *   on infrastructure errors; all of `/auth/*` is rate limited per IP.
+ *   Success resets the counter.
  * - Sessions are 32-byte random tokens; only their SHA-256 hash is stored.
  * - CSRF: custom header + origin check + double-submit cookie on mutating
  *   methods (see `csrf.ts`); login sets the `__Host-buskplu_csrf` cookie.
@@ -42,8 +44,6 @@ import { toRole } from './user';
 const SESSION_TTL_MS_DEFAULT = 30 * 24 * 60 * 60 * 1000;
 const AUTH_IP_RATE_DEFAULT: RateLimiterOptions = { windowMs: 60_000, max: 30 };
 const LOGIN_ATTEMPTS_DEFAULT: RateLimiterOptions = { windowMs: 15 * 60_000, max: 5 };
-/** Per-email budget across IPs: brakes distributed password spraying. */
-const LOGIN_EMAIL_ATTEMPTS_DEFAULT: RateLimiterOptions = { windowMs: 15 * 60_000, max: 20 };
 
 const LOGIN_BODY_SCHEMA = z
   .object({
@@ -67,8 +67,6 @@ export interface AuthRoutesOptions {
   readonly authIpRate?: RateLimiterOptions;
   /** Per IP+email budget for failed login attempts. */
   readonly loginAttempts?: RateLimiterOptions;
-  /** Per-email budget across IPs for failed login attempts. */
-  readonly loginEmailAttempts?: RateLimiterOptions;
   readonly sessionTtlMs?: number;
 }
 
@@ -114,9 +112,6 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
   }
   const ipLimiter = createRateLimiter(options.authIpRate ?? AUTH_IP_RATE_DEFAULT);
   const attempts = createRateLimiter(options.loginAttempts ?? LOGIN_ATTEMPTS_DEFAULT);
-  const emailAttempts = createRateLimiter(
-    options.loginEmailAttempts ?? LOGIN_EMAIL_ATTEMPTS_DEFAULT,
-  );
 
   // CSRF applies to every mutating method of the app (TDD §9), including
   // routes registered by later tasks.
@@ -133,22 +128,26 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
     const email = normalizeEmail(parsed.data.email);
     const attemptKey = `${request.ip}:${email}`;
     // Reserve the attempt before any async work: concurrent requests cannot
-    // bypass the cap, and unknown emails consume the same budget.
+    // bypass the cap, and unknown emails consume the same budget. The budget
+    // is scoped per IP+email (never per email alone) so an attacker cannot
+    // lock a legitimate account out of login from other networks.
     const attempt = attempts.check(attemptKey);
     if (!attempt.allowed) {
       reply.header('Retry-After', String(attempt.retryAfterSeconds));
       throw rateLimited();
     }
-    const emailAttempt = emailAttempts.check(email);
-    if (!emailAttempt.allowed) {
-      reply.header('Retry-After', String(emailAttempt.retryAfterSeconds));
-      throw rateLimited();
-    }
 
-    const rows = await sql<
-      { id: string; role: string; name: string; password_hash: string; active: boolean }[]
-    >`SELECT id, role, name, password_hash, active
-      FROM users WHERE email_bidx = ${blindIndex(email, bidxKey)}`;
+    let rows: { id: string; role: string; name: string; password_hash: string; active: boolean }[];
+    try {
+      rows = await sql<
+        { id: string; role: string; name: string; password_hash: string; active: boolean }[]
+      >`SELECT id, role, name, password_hash, active
+        FROM users WHERE email_bidx = ${blindIndex(email, bidxKey)}`;
+    } catch (error) {
+      // Infrastructure failures are not login attempts: refund the budget.
+      attempts.reset(attemptKey);
+      throw error;
+    }
     const user = rows[0];
 
     if (user === undefined) {
@@ -157,7 +156,13 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
       throw invalidCredentials();
     }
 
-    const passwordOk = await verifyPassword(user.password_hash, parsed.data.password);
+    let passwordOk: boolean;
+    try {
+      passwordOk = await verifyPassword(user.password_hash, parsed.data.password);
+    } catch (error) {
+      attempts.reset(attemptKey);
+      throw error;
+    }
     if (!user.active || !passwordOk) {
       await writeAudit(sql, {
         actorId: user.id,
@@ -170,7 +175,6 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
     }
 
     attempts.reset(attemptKey);
-    emailAttempts.reset(email);
 
     const token = generateSessionToken();
     const csrfToken = randomBytes(32).toString('base64url');

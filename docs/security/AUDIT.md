@@ -238,8 +238,11 @@ informativos de las revisiones nativas por slices:
   extiende la ventana ni hace crecer el bucket indefinidamente). En login, los
   intentos se reservan **antes** de la verificación argon2id (concurrencia y
   emails inexistentes consumen presupuesto) y se añade un límite por **email**
-  (`20/15 min`) para frenar password spraying distribuido; un login correcto
-  limpia ambos contadores.
+  (`20/15 min`)… **no**: se descartó el límite global por email para evitar un
+  lockout DoS dirigido (un atacante podría bloquear el login correcto de una
+  víctima desde otras IPs). El presupuesto queda por IP+email, reservado antes
+  de argon2 (concurrencia y emails inexistentes cuentan) y se devuelve ante
+  errores de infraestructura; un login correcto limpia el contador.
 - **CSRF**: doble envío con cookie `__Host-buskplu_csrf` (Secure, SameSite=Lax,
   Path=/, legible por el cliente same-origin) emitida en el login y limpiada en
   el logout; la cabecera `X-CSRF-Token` debe coincidir en tiempo constante
@@ -258,8 +261,10 @@ informativos de las revisiones nativas por slices:
 - **Workflows**: `check.yml` declara `permissions: contents: read`; ambos
   workflows hacen checkout con `persist-credentials: false`; la validación de
   `rollback_image_tag` exige `^sha-[0-9a-f]{7,40}$`.
-- **Backups**: `restore.sh` descifra en flujo (`age | psql`) sin fichero plano
-  temporal en disco y usa `set -euo pipefail`.
+- **Backups**: `restore.sh` valida el descifrado y que el volcado no esté vacío
+  **antes** de tocar la base de datos (un backup corrupto no deja restauración
+  parcial), con fichero temporal privado (`umask 077`, contenedor efímero) y
+  limpieza garantizada; `set -euo pipefail`.
 - **Contenedores**: `no-new-privileges`, `cap_drop: [ALL]` en API, migraciones,
   backup y restore; la API corre con sistema de ficheros `read_only` y `tmpfs`
   en `/tmp`.
@@ -271,7 +276,10 @@ informativos de las revisiones nativas por slices:
 **Residual aceptado**
 
 - Rate limiting en memoria por proceso (válido para una sola réplica; reiniciar
-  limpia contadores).
+  limpia contadores). El password spraying muy distribuido entre muchas IPs
+  queda acotado por el límite por IP de `/auth/*` y el presupuesto IP+email;
+  un contador por email consultado sin bloquear credenciales válidas (tabla o
+  Redis) es trabajo futuro.
 - Fuerza de contraseña mínima de 8 caracteres (subir a ≥12 para admin/TOTP es
   trabajo de producto).
 - `audit_log` y sesiones expiradas sin job de purga programado (Runbook).

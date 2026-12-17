@@ -11,10 +11,11 @@ validación zod, SQL, service worker, backups, compose, Caddy y workflows.
 
 ## Cambios
 
-1. **Rate limiting**: rechazos sin registro (sin extensión de ventana), reserva
-   de intentos de login antes de argon2 (cubre concurrencia y emails
-   inexistentes) y límite adicional por email (20/15 min) contra password
-   spraying distribuido.
+1. **Rate limiting**: rechazos sin registro (sin extensión de ventana) y
+   reserva de intentos de login antes de argon2 (cubre concurrencia y emails
+   inexistentes), devolviendo el intento ante errores de infraestructura. Se
+   descartó el límite global por email por introducir un lockout DoS dirigido
+   (hallazgo R4-001 de la revisión nativa).
 2. **CSRF double-submit**: cookie `__Host-buskplu_csrf` emitida en login,
    comparación en tiempo constante con `X-CSRF-Token`, limpieza en logout y
    lectura de la cookie en los clientes web (`client.ts` y `refuel-api.ts`).
@@ -26,9 +27,11 @@ validación zod, SQL, service worker, backups, compose, Caddy y workflows.
    compartido) e `ignoreVary` solo para assets `cache-first`.
 6. **Workflows**: `permissions: contents: read`, `persist-credentials: false` y
    validación estricta `^sha-[0-9a-f]{7,40}$` de la etiqueta de rollback.
-7. **Infra**: restore descifrado en flujo sin fichero plano temporal;
-   `set -euo pipefail`; contenedores con `no-new-privileges`, `cap_drop: [ALL]`
-   y API `read_only` con `/tmp` en tmpfs.
+7. **Infra**: restore valida descifrado y volcado no vacío antes de tocar la BD
+   (sin restauraciones parciales), con temp privado `umask 077`, limpieza
+   garantizada y `set -euo pipefail` (hallazgo R4-002 corregido); contenedores
+   con `no-new-privileges`, `cap_drop: [ALL]` y API `read_only` con `/tmp` en
+   tmpfs.
 8. **Documentación**: nueva sección 8 en `docs/security/AUDIT.md` con lo
    corregido y los residuales aceptados.
 
@@ -36,8 +39,9 @@ validación zod, SQL, service worker, backups, compose, Caddy y workflows.
 
 - **D1 · Double-submit sin migración de BD**: la cookie CSRF se emite en el
   login y se valida contra la cabecera; no requiere tocar la tabla `sessions`.
-- **D2 · Límite por email con ventana 15 min / 20 intentos**: frena spraying
-  sin bloquear logins normales de un mismo email desde distintas IPs.
+- **D2 · Presupuesto por IP+email sin límite global por email**: mantiene el
+  freno de fuerza bruta por red y evita el lockout DoS dirigido sobre una
+  cuenta; el spraying muy distribuido queda como residual documentado.
 - **D3 · API privada fuera del cache del SW**: solo el catálogo público sigue
   con stale-while-revalidate; el resto es network-only.
 

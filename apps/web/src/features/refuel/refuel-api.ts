@@ -49,7 +49,12 @@ const readCsrfCookie = (): string | null => {
   const entry = document.cookie
     .split('; ')
     .find((candidate) => candidate.startsWith(CSRF_COOKIE_PREFIX));
-  return entry === undefined ? null : decodeURIComponent(entry.slice(CSRF_COOKIE_PREFIX.length));
+  if (entry === undefined) return null;
+  try {
+    return decodeURIComponent(entry.slice(CSRF_COOKIE_PREFIX.length));
+  } catch {
+    return null;
+  }
 };
 
 const defaultCsrfToken = (): string => {
