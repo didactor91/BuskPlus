@@ -13,6 +13,9 @@ import { appErrorSchema } from '@buskplu/schema';
 
 import { registerCatalog } from '../catalog';
 import { registerAuth, type AuthRoutesOptions } from '../auth';
+import { registerPlans, type PlansRoutesOptions } from '../plans';
+import { registerSync, type SyncRoutesOptions } from '../sync';
+import { registerTrips, type TripsRoutesOptions } from '../trips';
 import type { AppConfig } from './config';
 import { registerHealthRoutes } from './health';
 import { toProblemDocument } from './problem';
@@ -27,10 +30,14 @@ declare module 'fastify' {
 export interface AppOptions {
   readonly logger?: Logger;
   readonly readiness?: ReadinessRegistry;
-  /** Postgres connection enabling the auth (T-102) and catalog (T-103) modules; absent in lightweight apps/tests. */
+  /** Postgres connection enabling the auth (T-102), catalog (T-103) and plan/trip/sync (T-105) modules; absent in lightweight apps/tests. */
   readonly sql?: Sql;
   /** Overrides for the auth module (rate limit budgets, session TTL, …). */
   readonly auth?: Partial<AuthRoutesOptions>;
+  /** Overrides for the T-105 write modules (rate limit budgets). */
+  readonly plans?: Partial<PlansRoutesOptions>;
+  readonly trips?: Partial<TripsRoutesOptions>;
+  readonly sync?: Partial<SyncRoutesOptions>;
 }
 
 /** Baseline security headers for API JSON (TDD §9). HSTS/TLS is Caddy's job. */
@@ -75,12 +82,15 @@ export function buildApp(config: AppConfig, options: AppOptions = {}): FastifyIn
 
   registerHealthRoutes(app, { readiness });
 
-  // Auth (T-102) and catalog (T-103) modules: only wired when a database
-  // connection is provided, so lightweight apps and the existing tests stay
-  // unchanged.
+  // Auth (T-102), catalog (T-103) and the plan/trip/sync modules (T-105):
+  // only wired when a database connection is provided, so lightweight apps
+  // and the existing tests stay unchanged.
   if (options.sql !== undefined) {
     registerAuth(app, { ...options.auth, config, sql: options.sql });
     registerCatalog(app, { sql: options.sql });
+    registerPlans(app, { ...options.plans, sql: options.sql });
+    registerTrips(app, { ...options.trips, config, sql: options.sql });
+    registerSync(app, { ...options.sync, config, sql: options.sql });
   }
 
   app.setErrorHandler((error, request, reply) => {
