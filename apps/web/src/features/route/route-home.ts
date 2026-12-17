@@ -35,14 +35,13 @@ export class BpRouteHome extends BaseElement {
     return TAG;
   }
 
-  constructor() {
-    super();
-    const style = document.createElement('style');
-    style.textContent = STYLE;
-    this.append(style);
-  }
 
   override connectedCallback(): void {
+    if (!this.querySelector(':scope > style')) {
+      const style = document.createElement('style');
+      style.textContent = STYLE;
+      this.append(style);
+    }
     if (!this.#built) {
       this.#store = createRouteStore(localStorageRouteAdapter());
       this.#build();

@@ -64,12 +64,6 @@ export class BpPlanWeek extends BaseElement {
     return TAG;
   }
 
-  constructor() {
-    super();
-    const style = document.createElement('style');
-    style.textContent = STYLE;
-    this.append(style);
-  }
 
   /** Data-driven input: the whole weekly template as a property or attribute. */
   get plan(): PlanWeek {
@@ -82,6 +76,11 @@ export class BpPlanWeek extends BaseElement {
   }
 
   override connectedCallback(): void {
+    if (!this.querySelector(':scope > style')) {
+      const style = document.createElement('style');
+      style.textContent = STYLE;
+      this.append(style);
+    }
     if (this.querySelector('.group') === null) this.#build();
     super.connectedCallback();
   }

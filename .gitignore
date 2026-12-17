@@ -8,6 +8,7 @@ coverage/
 *.log
 
 # Tests / reports
+.lighthouseci/
 playwright-report/
 test-results/
 lighthouse-report/

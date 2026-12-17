@@ -89,12 +89,6 @@ export class BpLoadPlanner extends BaseElement {
     return TAG;
   }
 
-  constructor() {
-    super();
-    const style = document.createElement('style');
-    style.textContent = STYLE;
-    this.append(style);
-  }
 
   /** Validation boundary for the `trip` property input (same as the editor). */
   set trip(value: unknown) {
@@ -136,6 +130,11 @@ export class BpLoadPlanner extends BaseElement {
   }
 
   override connectedCallback(): void {
+    if (!this.querySelector(':scope > style')) {
+      const style = document.createElement('style');
+      style.textContent = STYLE;
+      this.append(style);
+    }
     if (!this.#built) {
       this.#build();
       this.#built = true;
