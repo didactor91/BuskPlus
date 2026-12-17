@@ -8,7 +8,7 @@
  * string containing the serialized diff instead of the diff object. Passing
  * the value directly stores the proper `jsonb` document.
  */
-import type { Sql } from 'postgres';
+import type { Sql, TransactionSql } from 'postgres';
 
 export interface AuditEntry {
   /** Actor when known (the user performing the action); `null` for anonymous events. */
@@ -22,7 +22,7 @@ export interface AuditEntry {
   readonly diff?: unknown;
 }
 
-export async function writeAudit(sql: Sql, entry: AuditEntry): Promise<void> {
+export async function writeAudit(sql: Sql | TransactionSql, entry: AuditEntry): Promise<void> {
   // `sql.json` serializes with the driver's jsonb serializer, so the column
   // stores the diff object itself (never a double-encoded JSON string).
   const diff = entry.diff === undefined ? null : sql.json(entry.diff);

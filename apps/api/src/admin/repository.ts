@@ -12,6 +12,19 @@
  * concrete parameter values (no SQL fragments).
  */
 import { PostgresError, type Sql, type TransactionSql } from 'postgres';
+
+type Db = Sql | TransactionSql;
+
+/** Runs `run` in a transaction, or directly when `sql` is already one. */
+async function withTransaction<T>(
+  sql: Db,
+  run: (tx: TransactionSql) => Promise<T>,
+): Promise<T> {
+  if ('rollback' in sql) {
+    return run(sql);
+  }
+  return await sql.begin(run);
+}
 import { DOCK_KINDS, type Facility, type Store } from '@buskplu/schema';
 
 import { blindIndex, decryptField, encryptField, normalizeEmail } from '../crypto';
@@ -105,7 +118,7 @@ function toClient(row: ClientRow): ClientDto {
   return { id: row.id, name: row.name, createdAt: row.created_at.toISOString() };
 }
 
-export async function createClient(sql: Sql, input: CreateClientInput): Promise<ClientDto> {
+export async function createClient(sql: Db, input: CreateClientInput): Promise<ClientDto> {
   try {
     const rows = await sql<ClientRow[]>`INSERT INTO clients (name) VALUES (${input.name})
       RETURNING id, name, created_at`;
@@ -122,7 +135,7 @@ export async function createClient(sql: Sql, input: CreateClientInput): Promise<
   }
 }
 
-export async function updateClient(sql: Sql, id: string, patch: UpdateClientInput): Promise<ClientDto> {
+export async function updateClient(sql: Db, id: string, patch: UpdateClientInput): Promise<ClientDto> {
   const current = await sql<ClientRow[]>`SELECT id, name, created_at FROM clients WHERE id = ${id}`;
   const before = current[0];
   if (before === undefined) {
@@ -138,7 +151,7 @@ export async function updateClient(sql: Sql, id: string, patch: UpdateClientInpu
   return toClient(row);
 }
 
-export async function deleteClient(sql: Sql, id: string): Promise<void> {
+export async function deleteClient(sql: Db, id: string): Promise<void> {
   try {
     const rows = await sql<ClientRow[]>`DELETE FROM clients WHERE id = ${id} RETURNING id`;
     if (rows.length === 0) {
@@ -165,7 +178,7 @@ function toTruck(row: TruckRow): TruckDto {
   return { id: row.id, plate: row.plate, alias: row.alias, active: row.active };
 }
 
-export async function createTruck(sql: Sql, input: CreateTruckInput): Promise<TruckDto> {
+export async function createTruck(sql: Db, input: CreateTruckInput): Promise<TruckDto> {
   try {
     const rows = await sql<TruckRow[]>`INSERT INTO trucks (plate, alias, active)
       VALUES (${input.plate}, ${input.alias}, ${input.active}) RETURNING id, plate, alias, active`;
@@ -182,7 +195,7 @@ export async function createTruck(sql: Sql, input: CreateTruckInput): Promise<Tr
   }
 }
 
-export async function updateTruck(sql: Sql, id: string, patch: UpdateTruckInput): Promise<TruckDto> {
+export async function updateTruck(sql: Db, id: string, patch: UpdateTruckInput): Promise<TruckDto> {
   const current = await sql<TruckRow[]>`SELECT id, plate, alias, active FROM trucks WHERE id = ${id}`;
   const before = current[0];
   if (before === undefined) {
@@ -202,7 +215,7 @@ export async function updateTruck(sql: Sql, id: string, patch: UpdateTruckInput)
   return toTruck(row);
 }
 
-export async function deleteTruck(sql: Sql, id: string): Promise<void> {
+export async function deleteTruck(sql: Db, id: string): Promise<void> {
   try {
     const rows = await sql<TruckRow[]>`DELETE FROM trucks WHERE id = ${id} RETURNING id`;
     if (rows.length === 0) {
@@ -318,7 +331,7 @@ function encryptedFieldsOf(
 }
 
 export async function createUser(
-  sql: Sql,
+  sql: Db,
   encKeys: readonly EncKey[],
   bidxKey: Uint8Array,
   input: CreateUserInput,
@@ -328,7 +341,7 @@ export async function createUser(
   const fields = encryptedFieldsOf(encKeys, bidxKey, userId, input);
 
   try {
-    await sql.begin(async (tx) => {
+    await withTransaction(sql, async (tx) => {
       await tx`INSERT INTO users (id, role, name, email_enc, email_bidx, phone_enc, dni_enc, password_hash, default_truck_id, default_client_id, active)
         VALUES (${userId}, ${input.role}, ${input.name}, ${fields.emailEnc}, ${fields.emailBidx},
                 ${fields.phoneEnc}, ${fields.dniEnc}, ${passwordHash}, ${input.defaultTruckId},
@@ -357,7 +370,7 @@ export async function createUser(
 }
 
 export async function updateUser(
-  sql: Sql,
+  sql: Db,
   encKeys: readonly EncKey[],
   bidxKey: Uint8Array,
   id: string,
@@ -395,7 +408,7 @@ export async function updateUser(
   const passwordHash = patch.password === undefined ? current.password_hash : await hashPassword(patch.password);
 
   try {
-    await sql.begin(async (tx) => {
+    await withTransaction(sql, async (tx) => {
       await tx`UPDATE users SET
           role = ${patch.role ?? current.role},
           name = ${patch.name ?? current.name},
@@ -434,7 +447,7 @@ export async function updateUser(
   return toUserDto(sql, encKeys, row);
 }
 
-export async function deleteUser(sql: Sql, id: string): Promise<void> {
+export async function deleteUser(sql: Db, id: string): Promise<void> {
   const rows = await sql<{ id: string }[]>`DELETE FROM users WHERE id = ${id} RETURNING id`;
   if (rows.length === 0) {
     throw notFound('User not found');
@@ -475,7 +488,7 @@ function toStoreDto(row: StoreDbRow): Store {
   };
 }
 
-export async function createStore(sql: Sql, input: CreateStoreInput): Promise<Store> {
+export async function createStore(sql: Db, input: CreateStoreInput): Promise<Store> {
   try {
     const rows = await sql<StoreDbRow[]>`INSERT INTO stores
         (client_id, shop_code, name, address, city, lat, lng, phone, opening, has_wifi, active)
@@ -498,7 +511,7 @@ export async function createStore(sql: Sql, input: CreateStoreInput): Promise<St
   }
 }
 
-export async function updateStore(sql: Sql, id: string, patch: UpdateStoreInput): Promise<Store> {
+export async function updateStore(sql: Db, id: string, patch: UpdateStoreInput): Promise<Store> {
   const current = await sql<StoreDbRow[]>`SELECT id, client_id, shop_code, name, address, city, lat, lng, phone, opening, has_wifi, active FROM stores WHERE id = ${id}`;
   const before = current[0];
   if (before === undefined) {
@@ -529,7 +542,7 @@ export async function updateStore(sql: Sql, id: string, patch: UpdateStoreInput)
   return toStoreDto(row);
 }
 
-export async function deleteStore(sql: Sql, id: string): Promise<void> {
+export async function deleteStore(sql: Db, id: string): Promise<void> {
   try {
     const rows = await sql<{ id: string }[]>`DELETE FROM stores WHERE id = ${id} RETURNING id`;
     if (rows.length === 0) {
@@ -591,10 +604,10 @@ async function insertDocks(
   }
 }
 
-export async function createFacility(sql: Sql, input: CreateFacilityInput): Promise<Facility> {
+export async function createFacility(sql: Db, input: CreateFacilityInput): Promise<Facility> {
   const facilityId = input.id ?? crypto.randomUUID();
   try {
-    await sql.begin(async (tx) => {
+    await withTransaction(sql, async (tx) => {
       await tx`INSERT INTO facilities (id, client_id, name, entry_pos)
         VALUES (${facilityId}, ${input.clientId}, ${input.name}, ${input.entry})`;
       await insertDocks(tx, facilityId, input.docks);
@@ -615,13 +628,13 @@ export async function createFacility(sql: Sql, input: CreateFacilityInput): Prom
   return created;
 }
 
-export async function updateFacility(sql: Sql, id: string, patch: UpdateFacilityInput): Promise<Facility> {
+export async function updateFacility(sql: Db, id: string, patch: UpdateFacilityInput): Promise<Facility> {
   const current = await sql<FacilityDbRow[]>`SELECT id, client_id, name, entry_pos FROM facilities WHERE id = ${id}`;
   const before = current[0];
   if (before === undefined) {
     throw notFound('Facility not found');
   }
-  await sql.begin(async (tx) => {
+  await withTransaction(sql, async (tx) => {
     await tx`UPDATE facilities SET name = ${patch.name ?? before.name}, entry_pos = ${patch.entry ?? before.entry_pos}
       WHERE id = ${id}`;
     if (patch.docks !== undefined) {
@@ -650,7 +663,7 @@ export async function loadFacility(sql: Sql | TransactionSql, id: string): Promi
   return toFacilityDto(row, docks);
 }
 
-export async function deleteFacility(sql: Sql, id: string): Promise<void> {
+export async function deleteFacility(sql: Db, id: string): Promise<void> {
   const rows = await sql<{ id: string }[]>`DELETE FROM facilities WHERE id = ${id} RETURNING id`;
   if (rows.length === 0) {
     throw notFound('Facility not found');
@@ -679,7 +692,7 @@ function toRefuelDto(row: RefuelRow): RefuelDto {
   };
 }
 
-export async function createRefuel(sql: Sql, input: CreateRefuelInput, driverId: string): Promise<RefuelDto> {
+export async function createRefuel(sql: Db, input: CreateRefuelInput, driverId: string): Promise<RefuelDto> {
   try {
     const rows = await sql<RefuelRow[]>`INSERT INTO refuels (id, driver_id, truck_id, refuel_date, km, liters)
       VALUES (${input.id}, ${driverId}, ${input.truckId}, ${input.refuelDate}, ${input.km}, ${input.liters})
@@ -707,7 +720,7 @@ export interface RefuelFilter {
 }
 
 /** Lists refuels newest-first, filtered by driver and inclusive date range. */
-export async function listRefuels(sql: Sql, filter: RefuelFilter): Promise<readonly RefuelDto[]> {
+export async function listRefuels(sql: Db, filter: RefuelFilter): Promise<readonly RefuelDto[]> {
   const rows = await sql<RefuelRow[]>`SELECT id, driver_id, truck_id, refuel_date, km, liters
     FROM refuels
     WHERE (${filter.driverId}::uuid IS NULL OR driver_id = ${filter.driverId}::uuid)

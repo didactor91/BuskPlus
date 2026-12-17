@@ -74,13 +74,16 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
   app.post('/api/v1/clients', { preHandler: adminWrite }, async (request, reply) => {
     const user = requireUser(request);
     const input = parseBody(createClientInputSchema, request.body);
-    const client = await repo.createClient(sql, input);
-    await writeAudit(sql, {
+    const client = await sql.begin(async (tx) => {
+    const client = await repo.createClient(tx, input);
+    await writeAudit(tx, {
       actorId: user.id,
       action: 'client.created',
       entity: 'client',
       entityId: client.id,
       diff: { name: client.name },
+    });
+    return client;
     });
     return reply.status(201).send(client);
   });
@@ -92,13 +95,16 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
       const user = requireUser(request);
       const id = requireValidId(request.params.id, 'Client');
       const input = parseBody(updateClientInputSchema, request.body);
-      const client = await repo.updateClient(sql, id, input);
-      await writeAudit(sql, {
+      const client = await sql.begin(async (tx) => {
+      const client = await repo.updateClient(tx, id, input);
+      await writeAudit(tx, {
         actorId: user.id,
         action: 'client.updated',
         entity: 'client',
         entityId: client.id,
         diff: { name: client.name },
+      });
+      return client;
       });
       return client;
     },
@@ -110,12 +116,14 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
     async (request, reply) => {
       const user = requireUser(request);
       const id = requireValidId(request.params.id, 'Client');
-      await repo.deleteClient(sql, id);
-      await writeAudit(sql, {
+      await sql.begin(async (tx) => {
+      await repo.deleteClient(tx, id);
+      await writeAudit(tx, {
         actorId: user.id,
         action: 'client.deleted',
         entity: 'client',
         entityId: id,
+      });
       });
       return reply.status(204).send();
     },
@@ -126,13 +134,16 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
   app.post('/api/v1/trucks', { preHandler: adminWrite }, async (request, reply) => {
     const user = requireUser(request);
     const input = parseBody(createTruckInputSchema, request.body);
-    const truck = await repo.createTruck(sql, input);
-    await writeAudit(sql, {
+    const truck = await sql.begin(async (tx) => {
+    const truck = await repo.createTruck(tx, input);
+    await writeAudit(tx, {
       actorId: user.id,
       action: 'truck.created',
       entity: 'truck',
       entityId: truck.id,
       diff: { plate: truck.plate, alias: truck.alias, active: truck.active },
+    });
+    return truck;
     });
     return reply.status(201).send(truck);
   });
@@ -144,13 +155,16 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
       const user = requireUser(request);
       const id = requireValidId(request.params.id, 'Truck');
       const input = parseBody(updateTruckInputSchema, request.body);
-      const truck = await repo.updateTruck(sql, id, input);
-      await writeAudit(sql, {
+      const truck = await sql.begin(async (tx) => {
+      const truck = await repo.updateTruck(tx, id, input);
+      await writeAudit(tx, {
         actorId: user.id,
         action: 'truck.updated',
         entity: 'truck',
         entityId: truck.id,
         diff: Object.keys(input),
+      });
+      return truck;
       });
       return truck;
     },
@@ -162,12 +176,14 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
     async (request, reply) => {
       const user = requireUser(request);
       const id = requireValidId(request.params.id, 'Truck');
-      await repo.deleteTruck(sql, id);
-      await writeAudit(sql, {
+      await sql.begin(async (tx) => {
+      await repo.deleteTruck(tx, id);
+      await writeAudit(tx, {
         actorId: user.id,
         action: 'truck.deleted',
         entity: 'truck',
         entityId: id,
+      });
       });
       return reply.status(204).send();
     },
@@ -185,8 +201,9 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
       await repo.assertClientExists(sql, input.defaultClientId);
     }
     await repo.assertClientsExist(sql, input.clientIds);
-    const created = await repo.createUser(sql, encKeys, bidxKey, input);
-    await writeAudit(sql, {
+    const created = await sql.begin(async (tx) => {
+    const created = await repo.createUser(tx, encKeys, bidxKey, input);
+    await writeAudit(tx, {
       actorId: user.id,
       action: 'user.created',
       entity: 'user',
@@ -198,6 +215,8 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
         clientIds: created.clientIds,
         active: created.active,
       },
+    });
+    return created;
     });
     return reply.status(201).send(created);
   });
@@ -218,14 +237,17 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
       if (input.clientIds !== undefined) {
         await repo.assertClientsExist(sql, input.clientIds);
       }
-      const updated = await repo.updateUser(sql, encKeys, bidxKey, id, input);
-      await writeAudit(sql, {
+      const updated = await sql.begin(async (tx) => {
+      const updated = await repo.updateUser(tx, encKeys, bidxKey, id, input);
+      await writeAudit(tx, {
         actorId: user.id,
         action: 'user.updated',
         entity: 'user',
         entityId: updated.id,
         // The audit diff never carries plaintext passwords.
         diff: Object.keys(input).filter((key) => key !== 'password'),
+      });
+      return updated;
       });
       return updated;
     },
@@ -237,12 +259,14 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
     async (request, reply) => {
       const user = requireUser(request);
       const id = requireValidId(request.params.id, 'User');
-      await repo.deleteUser(sql, id);
-      await writeAudit(sql, {
+      await sql.begin(async (tx) => {
+      await repo.deleteUser(tx, id);
+      await writeAudit(tx, {
         actorId: user.id,
         action: 'user.deleted',
         entity: 'user',
         entityId: id,
+      });
       });
       return reply.status(204).send();
     },
@@ -254,13 +278,16 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
     const user = requireUser(request);
     const input = parseBody(createStoreInputSchema, request.body);
     await repo.assertClientExists(sql, input.clientId);
-    const store = await repo.createStore(sql, input);
-    await writeAudit(sql, {
+    const store = await sql.begin(async (tx) => {
+    const store = await repo.createStore(tx, input);
+    await writeAudit(tx, {
       actorId: user.id,
       action: 'store.created',
       entity: 'store',
       entityId: store.id,
       diff: { clientId: store.clientId, shopCode: store.shopCode, name: store.name },
+    });
+    return store;
     });
     return reply.status(201).send(store);
   });
@@ -272,13 +299,16 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
       const user = requireUser(request);
       const id = requireValidId(request.params.id, 'Store');
       const input = parseBody(updateStoreInputSchema, request.body);
-      const store = await repo.updateStore(sql, id, input);
-      await writeAudit(sql, {
+      const store = await sql.begin(async (tx) => {
+      const store = await repo.updateStore(tx, id, input);
+      await writeAudit(tx, {
         actorId: user.id,
         action: 'store.updated',
         entity: 'store',
         entityId: store.id,
         diff: Object.keys(input),
+      });
+      return store;
       });
       return store;
     },
@@ -290,12 +320,14 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
     async (request, reply) => {
       const user = requireUser(request);
       const id = requireValidId(request.params.id, 'Store');
-      await repo.deleteStore(sql, id);
-      await writeAudit(sql, {
+      await sql.begin(async (tx) => {
+      await repo.deleteStore(tx, id);
+      await writeAudit(tx, {
         actorId: user.id,
         action: 'store.deleted',
         entity: 'store',
         entityId: id,
+      });
       });
       return reply.status(204).send();
     },
@@ -307,13 +339,16 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
     const user = requireUser(request);
     const input = parseBody(createFacilityInputSchema, request.body);
     await repo.assertClientExists(sql, input.clientId);
-    const facility = await repo.createFacility(sql, input);
-    await writeAudit(sql, {
+    const facility = await sql.begin(async (tx) => {
+    const facility = await repo.createFacility(tx, input);
+    await writeAudit(tx, {
       actorId: user.id,
       action: 'facility.created',
       entity: 'facility',
       entityId: facility.id,
       diff: { clientId: facility.clientId, name: facility.name, entry: facility.entry },
+    });
+    return facility;
     });
     return reply.status(201).send(facility);
   });
@@ -325,13 +360,16 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
       const user = requireUser(request);
       const id = requireValidId(request.params.id, 'Facility');
       const input = parseBody(updateFacilityInputSchema, request.body);
-      const facility = await repo.updateFacility(sql, id, input);
-      await writeAudit(sql, {
+      const facility = await sql.begin(async (tx) => {
+      const facility = await repo.updateFacility(tx, id, input);
+      await writeAudit(tx, {
         actorId: user.id,
         action: 'facility.updated',
         entity: 'facility',
         entityId: facility.id,
         diff: Object.keys(input),
+      });
+      return facility;
       });
       return facility;
     },
@@ -343,12 +381,14 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
     async (request, reply) => {
       const user = requireUser(request);
       const id = requireValidId(request.params.id, 'Facility');
-      await repo.deleteFacility(sql, id);
-      await writeAudit(sql, {
+      await sql.begin(async (tx) => {
+      await repo.deleteFacility(tx, id);
+      await writeAudit(tx, {
         actorId: user.id,
         action: 'facility.deleted',
         entity: 'facility',
         entityId: id,
+      });
       });
       return reply.status(204).send();
     },
@@ -378,8 +418,9 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
       driverId = input.driverId;
     }
 
-    const refuel = await repo.createRefuel(sql, input, driverId);
-    await writeAudit(sql, {
+    const refuel = await sql.begin(async (tx) => {
+    const refuel = await repo.createRefuel(tx, input, driverId);
+    await writeAudit(tx, {
       actorId: user.id,
       action: 'refuel.created',
       entity: 'refuel',
@@ -391,6 +432,8 @@ export function registerAdmin(app: FastifyInstance, options: AdminRoutesOptions)
         km: refuel.km,
         liters: refuel.liters,
       },
+    });
+    return refuel;
     });
     return reply.status(201).send(refuel);
   });
