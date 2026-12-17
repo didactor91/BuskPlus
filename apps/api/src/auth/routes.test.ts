@@ -19,7 +19,12 @@ import {
   type AuthHarness,
   type InjectResult,
 } from './testing';
-import { SESSION_COOKIE_NAME, parseSessionCookie } from './cookies';
+import {
+  CSRF_COOKIE_NAME,
+  parseCookieValue,
+  SESSION_COOKIE_NAME,
+  parseSessionCookie,
+} from './cookies';
 import { generateSessionToken, hashSessionToken } from './sessions';
 
 let h: AuthHarness;
@@ -543,5 +548,102 @@ describe('login without a user-agent (audit + session store the null)', () => {
         WHERE actor_id = ${userId} AND action = 'auth.login'`,
     );
     expect(audit.diff).toMatchObject({ user_agent: null });
+  });
+});
+
+describe('CSRF double-submit cookie (TDD §9)', () => {
+  it('sets the __Host csrf cookie at login and clears it at logout', async () => {
+    await seedUser(h.sql, h.config, {
+      email: 'csrf@example.com',
+      password: 'pw-csrf',
+      role: 'driver',
+      name: 'Csrf',
+    });
+    const app = makeAuthApp(h);
+
+    const login = await callLogin(app, { email: 'csrf@example.com', password: 'pw-csrf' });
+    expect(login.statusCode).toBe(200);
+    const raw = setCookieRaw(login);
+    const csrfToken = parseCookieValue(raw, CSRF_COOKIE_NAME);
+    expect(csrfToken).not.toBeNull();
+    const sessionToken = parseSessionCookie(raw);
+    expect(sessionToken).not.toBeNull();
+
+    const logout = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/logout',
+      headers: {
+        'x-csrf-token': csrfToken ?? '',
+        cookie: `${SESSION_COOKIE_NAME}=${sessionToken ?? ''}; ${CSRF_COOKIE_NAME}=${csrfToken ?? ''}`,
+      },
+    });
+    expect(logout.statusCode).toBe(204);
+    const cleared = setCookieRaw(logout);
+    expect(cleared).toContain(`${CSRF_COOKIE_NAME}=;`);
+    expect(cleared).toContain('Max-Age=0');
+  });
+
+  it('rejects a mutating request whose header does not match the csrf cookie', async () => {
+    const app = makeAuthApp(h);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      headers: {
+        'content-type': 'application/json',
+        'x-csrf-token': 'wrong-token',
+        cookie: `${CSRF_COOKIE_NAME}=right-token`,
+      },
+      payload: { email: 'nobody@example.com', password: 'whatever' },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ code: 'CSRF_FAILED' });
+  });
+});
+
+describe('login attempt budgets (TDD §9)', () => {
+  it('charges unknown emails to the per-IP+email attempt budget', async () => {
+    const app = makeAuthApp(h, { loginAttempts: { windowMs: 60_000, max: 2 } });
+
+    for (let i = 0; i < 2; i += 1) {
+      const attempt = await callLogin(app, {
+        email: 'nobody@example.com',
+        password: 'whatever',
+        remoteAddress: '10.0.0.5',
+      });
+      expect(attempt.statusCode).toBe(401);
+    }
+    const blocked = await callLogin(app, {
+      email: 'nobody@example.com',
+      password: 'whatever',
+      remoteAddress: '10.0.0.5',
+    });
+    expect(blocked.statusCode).toBe(429);
+  });
+
+  it('keeps the budget per IP+email so another IP cannot be locked out with it', async () => {
+    const app = makeAuthApp(h, { loginAttempts: { windowMs: 60_000, max: 2 } });
+
+    for (let i = 0; i < 2; i += 1) {
+      const attempt = await callLogin(app, {
+        email: 'isolation@example.com',
+        password: 'x',
+        remoteAddress: '10.0.0.11',
+      });
+      expect(attempt.statusCode).toBe(401);
+    }
+    const blocked = await callLogin(app, {
+      email: 'isolation@example.com',
+      password: 'x',
+      remoteAddress: '10.0.0.11',
+    });
+    expect(blocked.statusCode).toBe(429);
+
+    // No global per-email lockout: a different network is still evaluated.
+    const otherIp = await callLogin(app, {
+      email: 'isolation@example.com',
+      password: 'x',
+      remoteAddress: '10.0.0.12',
+    });
+    expect(otherIp.statusCode).toBe(401);
   });
 });

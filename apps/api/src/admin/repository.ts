@@ -167,13 +167,20 @@ export async function updateClient(
     throw notFound('Client not found');
   }
   const name = patch.name ?? before.name;
-  const rows = await sql<ClientRow[]>`UPDATE clients SET name = ${name}
-    WHERE id = ${id} RETURNING id, name, created_at`;
-  const row = rows[0];
-  if (row === undefined) {
-    throw new Error(`updateClient: client ${id} vanished after reading it`);
+  try {
+    const rows = await sql<ClientRow[]>`UPDATE clients SET name = ${name}
+      WHERE id = ${id} RETURNING id, name, created_at`;
+    const row = rows[0];
+    if (row === undefined) {
+      throw new Error(`updateClient: client ${id} vanished after reading it`);
+    }
+    return toClient(row);
+  } catch (error) {
+    if (isUniqueViolation(error, 'clients_name_key')) {
+      throw conflict('CLIENT_EXISTS', 'A client with this name already exists');
+    }
+    throw error;
   }
-  return toClient(row);
 }
 
 export async function deleteClient(sql: Db, id: string): Promise<void> {
@@ -248,15 +255,22 @@ export async function updateTruck(sql: Db, id: string, patch: UpdateTruckInput):
     alias: 'alias' in patch ? (patch.alias ?? null) : before.alias,
     active: patch.active ?? before.active,
   };
-  const rows = await sql<
-    TruckRow[]
-  >`UPDATE trucks SET plate = ${merged.plate}, alias = ${merged.alias}, active = ${merged.active}
-    WHERE id = ${id} RETURNING id, plate, alias, active`;
-  const row = rows[0];
-  if (row === undefined) {
-    throw new Error(`updateTruck: truck ${id} vanished after reading it`);
+  try {
+    const rows = await sql<
+      TruckRow[]
+    >`UPDATE trucks SET plate = ${merged.plate}, alias = ${merged.alias}, active = ${merged.active}
+      WHERE id = ${id} RETURNING id, plate, alias, active`;
+    const row = rows[0];
+    if (row === undefined) {
+      throw new Error(`updateTruck: truck ${id} vanished after reading it`);
+    }
+    return toTruck(row);
+  } catch (error) {
+    if (isUniqueViolation(error, 'trucks_plate_key')) {
+      throw conflict('TRUCK_EXISTS', 'A truck with this plate already exists');
+    }
+    throw error;
   }
-  return toTruck(row);
 }
 
 export async function deleteTruck(sql: Db, id: string): Promise<void> {

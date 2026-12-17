@@ -86,8 +86,13 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
           }
         }
       }
+      // Rejected requests never extend the window: a flood cannot keep a key
+      // blocked forever nor grow the bucket without bound.
+      if (stamps.length >= max) {
+        return result(stamps, false);
+      }
       stamps.push(now());
-      return result(stamps, true);
+      return { allowed: true, remaining: Math.max(0, max - stamps.length), retryAfterSeconds: 0 };
     },
     peek(key) {
       const stamps = current(key);

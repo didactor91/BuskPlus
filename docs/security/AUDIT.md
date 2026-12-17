@@ -224,3 +224,66 @@ CRUD admin con campos cifrados (`apps/api/src/admin/*.test.ts`), sync
 idempotente (`apps/api/src/sync/sync.test.ts`) y restauración de backups
 (`infra/backup/test-restore.sh`). No hay prueba automatizada de cabeceras
 Caddy ni del TTL de sesión en producción (configuración por entorno).
+
+---
+
+## 8. Endurecimiento posterior (post-entrega · 2026-12-17)
+
+Segunda pasada de endurecimiento sobre `main` tras la revisión de los avisos
+informativos de las revisiones nativas por slices:
+
+**Corregido**
+
+- **Rate limiting**: las peticiones rechazadas ya no se registran (un flood no
+  extiende la ventana ni hace crecer el bucket indefinidamente). En login, los
+  intentos se reservan **antes** de la verificación argon2id (concurrencia y
+  emails inexistentes consumen presupuesto) y se añade un límite por **email**
+  (`20/15 min`)… **no**: se descartó el límite global por email para evitar un
+  lockout DoS dirigido (un atacante podría bloquear el login correcto de una
+  víctima desde otras IPs). El presupuesto queda por IP+email, reservado antes
+  de argon2 (concurrencia y emails inexistentes cuentan) y se devuelve ante
+  errores de infraestructura; un login correcto limpia el contador.
+- **CSRF**: doble envío con cookie `__Host-buskplu_csrf` (Secure, SameSite=Lax,
+  Path=/, legible por el cliente same-origin) emitida en el login y limpiada en
+  el logout; la cabecera `X-CSRF-Token` debe coincidir en tiempo constante
+  cuando la cookie está presente, además de la comprobación de `Origin`. El
+  cliente web lee el token de la cookie.
+- **Conflictos admin**: renombrar un cliente o cambiar la matrícula de un
+  camión a un valor existente devuelve `409 CLIENT_EXISTS` / `409 TRUCK_EXISTS`
+  (antes 500 por violación única no capturada).
+- **Configuración**: en `NODE_ENV=production` el arranque falla si faltan
+  `DATABASE_URL`, `APP_ENC_KEYS` o `APP_BIDX_KEY`.
+- **Service worker**: las rutas privadas de API (`/api/v1/trips`, `/refuels`,
+  `/auth/*`, `/me`, `/sync`, admin) se marcan `bypass` y nunca se cachean (solo
+  el catálogo público `stores`/`facilities`); `ignoreVary` queda acotado a
+  assets inmutables `cache-first` (los módulos con `Vary: Origin`), nunca a
+  navegación ni API.
+- **Workflows**: `check.yml` declara `permissions: contents: read`; ambos
+  workflows hacen checkout con `persist-credentials: false`; la validación de
+  `rollback_image_tag` exige `^sha-[0-9a-f]{7,40}$`.
+- **Backups**: `restore.sh` valida el descifrado y que el volcado no esté vacío
+  **antes** de tocar la base de datos (un backup corrupto no deja restauración
+  parcial), con fichero temporal privado (`umask 077`, contenedor efímero) y
+  limpieza garantizada; `set -euo pipefail`.
+- **Contenedores**: `no-new-privileges`, `cap_drop: [ALL]` en API, migraciones,
+  backup y restore; la API corre con sistema de ficheros `read_only` y `tmpfs`
+  en `/tmp`.
+- **Dependencias y código**: `npm audit` sin vulnerabilidades; sin `eval`,
+  `new Function`, `innerHTML` ni ejecución de procesos en código de producción;
+  SQL parametrizado en todo el API (las únicas llamadas `unsafe` son bases de
+  datos de test y el runner de migraciones propias).
+
+**Residual aceptado**
+
+- Rate limiting en memoria por proceso (válido para una sola réplica; reiniciar
+  limpia contadores). El password spraying muy distribuido entre muchas IPs
+  queda acotado por el límite por IP de `/auth/*` y el presupuesto IP+email;
+  un contador por email consultado sin bloquear credenciales válidas (tabla o
+  Redis) es trabajo futuro.
+- Fuerza de contraseña mínima de 8 caracteres (subir a ≥12 para admin/TOTP es
+  trabajo de producto).
+- `audit_log` y sesiones expiradas sin job de purga programado (Runbook).
+- El fallback CSRF sin cookie (sesiones antiguas o clientes sin cookie) exige
+  cabecera y mismo origen; el navegador con login normal siempre tiene cookie
+  double-submit.
+- El despliegue en servidor requiere secrets/entorno y `DEPLOY_ENABLED=true`.

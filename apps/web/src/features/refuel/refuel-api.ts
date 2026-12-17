@@ -42,7 +42,24 @@ const defaultFetch = (): FetchLike => {
   return (url, init) => bound(url, init);
 };
 
+const CSRF_COOKIE_PREFIX = '__Host-buskplu_csrf=';
+
+const readCsrfCookie = (): string | null => {
+  if (typeof document === 'undefined') return null;
+  const entry = document.cookie
+    .split('; ')
+    .find((candidate) => candidate.startsWith(CSRF_COOKIE_PREFIX));
+  if (entry === undefined) return null;
+  try {
+    return decodeURIComponent(entry.slice(CSRF_COOKIE_PREFIX.length));
+  } catch {
+    return null;
+  }
+};
+
 const defaultCsrfToken = (): string => {
+  const fromCookie = readCsrfCookie();
+  if (fromCookie !== null && fromCookie.length > 0) return fromCookie;
   const cryptoRef = globalThis.crypto;
   return typeof cryptoRef?.randomUUID === 'function' ? cryptoRef.randomUUID() : 'buskplu-csrf';
 };

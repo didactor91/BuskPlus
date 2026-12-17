@@ -50,6 +50,22 @@ describe('in-memory rate limiter (TDD §6, §9)', () => {
     expect(limiter.check('k').retryAfterSeconds).toBe(4);
   });
 
+  it('does not record rejected attempts, so a flood cannot extend the window', () => {
+    const clock = fakeClock();
+    const limiter = createRateLimiter({ windowMs: 1_000, max: 1, now: clock.now });
+
+    expect(limiter.check('k').allowed).toBe(true);
+    clock.advance(400);
+    expect(limiter.check('k').allowed).toBe(false);
+    clock.advance(300);
+    const denied = limiter.check('k');
+    expect(denied.allowed).toBe(false);
+    expect(denied.retryAfterSeconds).toBe(1);
+    // t=1000: the original attempt expired despite the rejected requests
+    clock.advance(300);
+    expect(limiter.check('k').allowed).toBe(true);
+  });
+
   it('tracks keys independently', () => {
     const clock = fakeClock();
     const limiter = createRateLimiter({ windowMs: 60_000, max: 1, now: clock.now });

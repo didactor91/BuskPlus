@@ -47,6 +47,8 @@ services:
   migrate:
     image: ${BUSKPLU_API_IMAGE:?define BUSKPLU_API_IMAGE in infra/.env}
     restart: 'no'
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
     # CLI empaquetado por infra/Dockerfile.api: ejecuta migrate() y, si
     # RUN_SEEDS=1, las semillas idempotentes. Los directorios se pasan
     # explícitos porque migrate()/seed() resuelven sus rutas por defecto
@@ -69,6 +71,11 @@ services:
   api:
     image: ${BUSKPLU_API_IMAGE:?define BUSKPLU_API_IMAGE in infra/.env}
     restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp
     command: ['node', 'dist/index.js']
     working_dir: /app/apps/api
     env_file:

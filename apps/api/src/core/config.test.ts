@@ -96,3 +96,31 @@ describe('parseConfig (invalid environment blocks startup)', () => {
     expect(() => parseConfig({ ...VALID_ENV, NODE_ENV: 'staging' })).toThrow(/NODE_ENV/);
   });
 });
+
+describe('parseConfig (production fail-fast)', () => {
+  const PROD_BASE = {
+    PORT: '3000',
+    NODE_ENV: 'production',
+    LOG_LEVEL: 'info',
+    DATABASE_URL: 'postgresql://db:5432/buskplu',
+    APP_ENC_KEYS: `1:${AES_256_KEY_BASE64}`,
+    APP_BIDX_KEY: AES_256_KEY_BASE64,
+  };
+
+  it('accepts a complete production environment', () => {
+    const config = parseConfig(PROD_BASE);
+    expect(config.nodeEnv).toBe('production');
+    expect(config.appEncKeys).toHaveLength(1);
+    expect(config.appBidxKey?.byteLength).toBe(32);
+  });
+
+  it.each(['DATABASE_URL', 'APP_ENC_KEYS', 'APP_BIDX_KEY'])(
+    'rejects production without %s and names it',
+    (variable) => {
+      const env: Record<string, string | undefined> = { ...PROD_BASE };
+      delete env[variable];
+      expect(() => parseConfig(env)).toThrow(ConfigError);
+      expect(() => parseConfig(env)).toThrow(new RegExp(variable));
+    },
+  );
+});
