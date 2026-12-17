@@ -28,6 +28,8 @@ services:
       dockerfile: Dockerfile.backup
     image: buskplu/backup:local
     command: ['backup.sh']
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
     env_file:
       - path: .env
         required: false
@@ -53,6 +55,8 @@ services:
       context: ./backup
       dockerfile: Dockerfile.backup
     command: ['restore.sh']
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
     env_file:
       - path: .env
         required: false

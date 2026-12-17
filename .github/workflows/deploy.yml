@@ -48,6 +48,8 @@ jobs:
     if: ${{ inputs.rollback_image_tag == '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -109,6 +111,8 @@ jobs:
       ROLLBACK_TAG: ${{ inputs.rollback_image_tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/download-artifact@v4
         if: ${{ inputs.rollback_image_tag == '' }}
@@ -154,10 +158,10 @@ jobs:
       - name: Validate rollback tag
         if: ${{ inputs.rollback_image_tag != '' }}
         run: |
-          case "$ROLLBACK_TAG" in
-            sha-*) ;;
-            *) echo "rollback_image_tag must look like sha-<hash>, got: $ROLLBACK_TAG" >&2; exit 1 ;;
-          esac
+          if ! [[ "$ROLLBACK_TAG" =~ ^sha-[0-9a-f]{7,40}$ ]]; then
+            echo "rollback_image_tag must look like sha-<7-40 hex chars>, got: $ROLLBACK_TAG" >&2
+            exit 1
+          fi
 
       - name: Deploy (o rollback por etiqueta) — migraciones antes de la API
         run: |

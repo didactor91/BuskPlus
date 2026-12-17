@@ -23,7 +23,7 @@
 #
 # Exit codes: 0 ok; 1 configuration/precondition/guard error; 2 restore error.
 
-set -eu
+set -euo pipefail
 umask 077
 
 msg() { printf 'restore: %s\n' "$*"; }
@@ -96,21 +96,11 @@ if [ "$EXISTS" != "1" ]; then
   msg "created database $TARGET_DB"
 fi
 
-# ── decrypt (temp plaintext in the ephemeral container /tmp) and restore ──────
-PLAIN_DIR="$(mktemp -d)"
-PLAIN="$PLAIN_DIR/dump.sql"
-trap 'rm -rf "$PLAIN_DIR"' EXIT INT TERM
-
-AGE_RC=0
-age -d -i "$AGE_IDENTITY" "$FILE" >"$PLAIN" || AGE_RC=$?
-[ "$AGE_RC" -eq 0 ] || { rm -rf "$PLAIN_DIR"; die "age decryption failed (rc=$AGE_RC)"; }
-[ -s "$PLAIN" ] || die "decrypted dump is empty"
-
+# ── decrypt in a stream straight into psql (no plaintext dump on disk) ────────
 if [ -n "$ROOT_URL" ]; then
-  psql -v ON_ERROR_STOP=1 -1 -q "$DATABASE_URL" -f "$PLAIN" >/dev/null
+  age -d -i "$AGE_IDENTITY" "$FILE" | psql -v ON_ERROR_STOP=1 -1 -q "$DATABASE_URL" >/dev/null
 else
-  psql -v ON_ERROR_STOP=1 -1 -q -d "$TARGET_DB" -f "$PLAIN" >/dev/null
+  age -d -i "$AGE_IDENTITY" "$FILE" | psql -v ON_ERROR_STOP=1 -1 -q -d "$TARGET_DB" >/dev/null
 fi
-rm -f "$PLAIN"
 
 msg "restored $FILE into $TARGET_DB"
