@@ -1,0 +1,98 @@
+/**
+ * App factory (TDD §6): Fastify with structured pino logging and a generated
+ * `request_id` per request, §9 baseline security headers, healthz/readyz and a
+ * single error handler that serializes every failure as
+ * `application/problem+json` with a stable `code`.
+ */
+import { randomUUID } from 'node:crypto';
+
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import type { Logger } from 'pino';
+import { appErrorSchema } from '@buskplu/schema';
+
+import type { AppConfig } from './config';
+import { registerHealthRoutes } from './health';
+import { toProblemDocument } from './problem';
+import { createReadinessRegistry, type ReadinessRegistry } from './readiness';
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    readiness: ReadinessRegistry;
+  }
+}
+
+export interface AppOptions {
+  readonly logger?: Logger;
+  readonly readiness?: ReadinessRegistry;
+}
+
+/** Baseline security headers for API JSON (TDD §9). HSTS/TLS is Caddy's job. */
+const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+};
+
+export function buildApp(config: AppConfig, options: AppOptions = {}): FastifyInstance {
+  const readiness = options.readiness ?? createReadinessRegistry();
+
+  // Fastify 5 takes a pre-built pino logger via `loggerInstance`; without one
+  // it builds its own from the validated config (child loggers carry reqId).
+  const loggerOptions: Pick<FastifyServerOptions, 'logger' | 'loggerInstance'> = options.logger
+    ? { loggerInstance: options.logger }
+    : {
+        logger: {
+          level: config.logLevel,
+          base: { service: 'buskplu-api', env: config.nodeEnv },
+        },
+      };
+
+  const app = Fastify({
+    ...loggerOptions,
+    genReqId: () => randomUUID(),
+    bodyLimit: 1_048_576,
+  });
+
+  app.decorate('readiness', readiness);
+
+  app.addHook('onRequest', async (_request, reply) => {
+    for (const [header, value] of Object.entries(SECURITY_HEADERS)) {
+      reply.header(header, value);
+    }
+    reply.header('X-Request-Id', _request.id);
+  });
+
+  registerHealthRoutes(app, { readiness });
+
+  app.setErrorHandler((error, request, reply) => {
+    const problem = toProblemDocument(error, request.id);
+    request.log.error({ err: error, request_id: request.id }, 'request failed');
+    const parsed = appErrorSchema.safeParse(problem);
+    if (!parsed.success) {
+      reply
+        .status(500)
+        .type('application/problem+json')
+        .send({
+          type: 'about:blank',
+          title: 'Internal Server Error',
+          status: 500,
+          code: 'INTERNAL_ERROR',
+        });
+      return;
+    }
+    reply.status(parsed.data.status).type('application/problem+json').send(parsed.data);
+  });
+
+  app.setNotFoundHandler((request, reply) => {
+    reply.status(404).type('application/problem+json').send({
+      type: 'about:blank',
+      title: 'Not Found',
+      status: 404,
+      code: 'NOT_FOUND',
+      request_id: request.id,
+    });
+  });
+
+  return app;
+}
