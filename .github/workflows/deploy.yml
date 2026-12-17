@@ -27,9 +27,9 @@ on:
   workflow_dispatch:
     inputs:
       rollback_image_tag:
-        description: "Etiqueta de imagen para rollback (p. ej. sha-abc1234). Vacío = despliegue normal de main."
+        description: 'Etiqueta de imagen para rollback (p. ej. sha-abc1234). Vacío = despliegue normal de main.'
         required: false
-        default: ""
+        default: ''
 
 permissions:
   contents: read
@@ -53,6 +53,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
+      - run: npm ci
 
       - name: Quality gate (check en verde)
         run: npm run check
@@ -94,7 +96,7 @@ jobs:
 
   deploy:
     needs: build
-    if: ${{ always() && (inputs.rollback_image_tag != '' || needs.build.result == 'success') }}
+    if: ${{ (github.event_name == 'workflow_dispatch' || vars.DEPLOY_ENABLED == 'true') && always() && (inputs.rollback_image_tag != '' || needs.build.result == 'success') }}
     runs-on: ubuntu-latest
     # Control humano: environment con revisor requerido
     # (Settings → Environments → production).
@@ -149,10 +151,18 @@ jobs:
             exit 1
           fi
 
+      - name: Validate rollback tag
+        if: ${{ inputs.rollback_image_tag != '' }}
+        run: |
+          case "$ROLLBACK_TAG" in
+            sha-*) ;;
+            *) echo "rollback_image_tag must look like sha-<hash>, got: $ROLLBACK_TAG" >&2; exit 1 ;;
+          esac
+
       - name: Deploy (o rollback por etiqueta) — migraciones antes de la API
         run: |
           ssh -i ~/.ssh/deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
-            "$SSH_USER@$SSH_HOST" "cd '$DEPLOY_DIR/infra' && bash scripts/deploy.sh $ROLLBACK_TAG"
+            "$SSH_USER@$SSH_HOST" "cd '$DEPLOY_DIR/infra' && bash scripts/deploy.sh '$ROLLBACK_TAG'"
 
       - name: Smoke check (healthz + readyz por loopback)
         run: |

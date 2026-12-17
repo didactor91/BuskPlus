@@ -8,15 +8,18 @@ Cada cambio pasa por cuatro revisores. Ninguno edita código.
 - **review-validator**: comprueba cada hallazgo contra el código y los tests, descarta falsos positivos y emite el veredicto.
 
 ## Formato de hallazgo
+
 `[blocker|major|minor] archivo:línea · qué ocurre · reproducción · arreglo sugerido`
 
 ## Reglas
+
 - Solo blocker y major impiden la integración. Los minor se registran en el informe.
 - Un hallazgo sin evidencia se descarta.
 - Revisar contra los criterios de la tarea, no contra preferencias de estilo.
 - Veredicto: `approve` o `changes-requested` con la lista numerada de lo que falta.
 
 ## Lista de comprobación específica
+
 - ¿Algún acceso a recurso sin comprobar propiedad del conductor?
 - ¿Algún dato personal en logs, URLs o informes?
 - ¿El cálculo de carga mantiene columnas equilibradas y G al final?

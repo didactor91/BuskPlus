@@ -1,5 +1,7 @@
 # Lente: domain
+
 Aplica a `packages/domain`. Fuente: `docs/03-DOMAIN-PLANNER-SPEC.md`.
+
 - Funciones puras y deterministas; nada de DOM, Node, fechas ni aleatoriedad internas.
 - Tests primero con los casos dorados de la spec §7 y propiedades con fast-check.
 - La instalación es un dato (`Facility`), no una constante.

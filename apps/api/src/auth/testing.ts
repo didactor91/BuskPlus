@@ -76,7 +76,11 @@ export interface SeedUserOptions {
 }
 
 /** Inserts a user exactly as the auth module would: encrypted email, blind index and argon2id hash. */
-export async function seedUser(sql: Sql, config: AppConfig, options: SeedUserOptions): Promise<string> {
+export async function seedUser(
+  sql: Sql,
+  config: AppConfig,
+  options: SeedUserOptions,
+): Promise<string> {
   const { email, password } = options;
   const role: Role = options.role ?? 'driver';
   const name = options.name ?? 'Test User';
@@ -88,11 +92,17 @@ export async function seedUser(sql: Sql, config: AppConfig, options: SeedUserOpt
   }
 
   const id = randomUUID();
-  const emailEnc = encryptField({ table: 'users', column: 'email_enc', id }, email, config.appEncKeys);
+  const emailEnc = encryptField(
+    { table: 'users', column: 'email_enc', id },
+    email,
+    config.appEncKeys,
+  );
   const emailBidx = blindIndex(normalizeEmail(email), bidxKey);
   const passwordHash = await hashPassword(password);
 
-  const rows = await sql<{ id: string }[]>`INSERT INTO users (id, role, name, email_enc, email_bidx, password_hash, active)
+  const rows = await sql<
+    { id: string }[]
+  >`INSERT INTO users (id, role, name, email_enc, email_bidx, password_hash, active)
     VALUES (${id}, ${role}, ${name}, ${emailEnc}, ${emailBidx}, ${passwordHash}, ${active})
     RETURNING id`;
   const inserted = rows[0];

@@ -143,7 +143,7 @@ se aplican con las migraciones en el servicio `migrate` de cada despliegue.
 
 `.github/workflows/deploy.yml`, en cada push a `main` (y `workflow_dispatch`):
 
-1. `npm run check` (puerta de calidad).
+1. `npm ci && npm run check` (puerta de calidad).
 2. Build de la imagen `infra/Dockerfile.api` y push a GHCR con etiquetas
    `main` (rolling) y `sha-<hash>` (fijas, para rollback).
 3. Artefacto `web-dist` (estáticos de la PWA) → rsync al servidor.
@@ -151,6 +151,12 @@ se aplican con las migraciones en el servicio `migrate` de cada despliegue.
 5. `scripts/deploy.sh` → `docker compose pull && up -d`; migraciones antes de
    la nueva versión porque `api` espera `migrate` completado con éxito.
 6. Smoke check de `/healthz` y `/readyz` por loopback.
+
+**Activación**: el job `deploy` solo se ejecuta en `push` a `main` si la
+variable de repositorio `DEPLOY_ENABLED` vale `true` (Settings → Variables →
+Actions). `workflow_dispatch` (despliegue manual o rollback) siempre puede
+lanzarlo. Sin esa variable el workflow queda en verde con el `build` y el
+`deploy` omitido.
 
 Secrets requeridos (solo nombres, nunca valores en el repo): `DEPLOY_HOST`,
 `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PORT` (opcional), `DEPLOY_DIR`.

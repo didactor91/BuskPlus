@@ -30,7 +30,9 @@ export async function createSession(sql: Sql, input: CreateSessionInput): Promis
   await sql`DELETE FROM sessions WHERE expires_at < now()`;
 
   const expiresAt = new Date(Date.now() + input.ttlMs);
-  const inserted = await sql<{ expires_at: Date }[]>`INSERT INTO sessions (token_hash, user_id, expires_at, user_agent)
+  const inserted = await sql<
+    { expires_at: Date }[]
+  >`INSERT INTO sessions (token_hash, user_id, expires_at, user_agent)
     VALUES (${hashSessionToken(input.token)}, ${input.userId}, ${expiresAt}, ${input.userAgent ?? null})
     RETURNING expires_at`;
   const row = inserted[0];

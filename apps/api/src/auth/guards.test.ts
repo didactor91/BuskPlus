@@ -37,15 +37,21 @@ function makeGuardedApp(): FastifyInstance {
     ok: true,
   }));
 
-  app.get<{ Params: { id: string } }>('/test/trips/:id', { preHandler: authGuard(h.sql) }, async (request) => {
-    const rows = await h.sql<{ driver_id: string }[]>`SELECT driver_id FROM trips WHERE id = ${request.params.id}`;
-    const trip = rows[0];
-    if (trip === undefined) {
-      throw new AppError({ code: 'NOT_FOUND', status: 404, title: 'Not Found' });
-    }
-    assertOwnership(requireUser(request), trip.driver_id, 'trip');
-    return { ok: true };
-  });
+  app.get<{ Params: { id: string } }>(
+    '/test/trips/:id',
+    { preHandler: authGuard(h.sql) },
+    async (request) => {
+      const rows = await h.sql<
+        { driver_id: string }[]
+      >`SELECT driver_id FROM trips WHERE id = ${request.params.id}`;
+      const trip = rows[0];
+      if (trip === undefined) {
+        throw new AppError({ code: 'NOT_FOUND', status: 404, title: 'Not Found' });
+      }
+      assertOwnership(requireUser(request), trip.driver_id, 'trip');
+      return { ok: true };
+    },
+  );
 
   return app;
 }
@@ -62,14 +68,20 @@ async function createTripFixture(
   role: 'driver' | 'admin',
 ): Promise<TripFixture> {
   const clientId = first(
-    await h.sql<{ id: string }[]>`INSERT INTO clients (name) VALUES (${'client-' + suffix}) RETURNING id`,
+    await h.sql<
+      { id: string }[]
+    >`INSERT INTO clients (name) VALUES (${'client-' + suffix}) RETURNING id`,
   ).id;
   const truckId = first(
-    await h.sql<{ id: string }[]>`INSERT INTO trucks (plate) VALUES (${'P-' + suffix}) RETURNING id`,
+    await h.sql<
+      { id: string }[]
+    >`INSERT INTO trucks (plate) VALUES (${'P-' + suffix}) RETURNING id`,
   ).id;
   const userId = await seedUser(h.sql, h.config, { email, password, role, name: suffix });
   const tripId = first(
-    await h.sql<{ id: string }[]>`INSERT INTO trips (id, client_id, driver_id, truck_id, trip_date, km_start)
+    await h.sql<
+      { id: string }[]
+    >`INSERT INTO trips (id, client_id, driver_id, truck_id, trip_date, km_start)
       VALUES (${randomUUID()}, ${clientId}, ${userId}, ${truckId}, '2026-01-20', 1000) RETURNING id`,
   ).id;
   return { userId, tripId };

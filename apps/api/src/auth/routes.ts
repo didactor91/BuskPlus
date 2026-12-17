@@ -21,11 +21,7 @@ import { AppError } from '../core/errors';
 import { blindIndex, decryptField, normalizeEmail } from '../crypto';
 
 import { writeAudit } from './audit';
-import {
-  clearSessionCookie,
-  parseSessionCookie,
-  serializeSessionCookie,
-} from './cookies';
+import { clearSessionCookie, parseSessionCookie, serializeSessionCookie } from './cookies';
 import { csrfGuard } from './csrf';
 import { authGuard, requireUser, unauthenticatedError } from './guards';
 import { verifyPassword } from './password';
@@ -84,10 +80,10 @@ function rateLimited(): AppError {
   });
 }
 
-function formatIssues(issues: readonly { path: (string | number | symbol)[]; message: string }[]): string {
-  return issues
-    .map((issue) => `${issue.path.map(String).join('.')}: ${issue.message}`)
-    .join('; ');
+function formatIssues(
+  issues: readonly { path: (string | number | symbol)[]; message: string }[],
+): string {
+  return issues.map((issue) => `${issue.path.map(String).join('.')}: ${issue.message}`).join('; ');
 }
 
 export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): void {
@@ -125,7 +121,9 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
       throw rateLimited();
     }
 
-    const rows = await sql<{ id: string; role: string; name: string; password_hash: string; active: boolean }[]>`SELECT id, role, name, password_hash, active
+    const rows = await sql<
+      { id: string; role: string; name: string; password_hash: string; active: boolean }[]
+    >`SELECT id, role, name, password_hash, active
       FROM users WHERE email_bidx = ${blindIndex(email, bidxKey)}`;
     const user = rows[0];
 
@@ -189,7 +187,9 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
 
   app.get('/api/v1/me', { preHandler: authGuard(sql) }, async (request) => {
     const user = requireUser(request);
-    const rows = await sql<{ email_enc: Buffer }[]>`SELECT email_enc FROM users WHERE id = ${user.id}`;
+    const rows = await sql<
+      { email_enc: Buffer }[]
+    >`SELECT email_enc FROM users WHERE id = ${user.id}`;
     const row = rows[0];
     if (row === undefined) {
       // The session survived but its user is gone (deleted concurrently).
