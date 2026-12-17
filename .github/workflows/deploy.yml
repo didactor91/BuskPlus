@@ -45,6 +45,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    if: ${{ inputs.rollback_image_tag == '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -93,6 +94,7 @@ jobs:
 
   deploy:
     needs: build
+    if: ${{ always() && (inputs.rollback_image_tag != '' || needs.build.result == 'success') }}
     runs-on: ubuntu-latest
     # Control humano: environment con revisor requerido
     # (Settings → Environments → production).
@@ -107,6 +109,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
+        if: ${{ inputs.rollback_image_tag == '' }}
         with:
           name: web-dist
           path: web-dist
@@ -120,6 +123,7 @@ jobs:
       # Nunca --delete sobre infra/: en el servidor viven ficheros que no
       # están en el repo (infra/.env, caddy/sites/buskplu.caddy).
       - name: Sync infra and web dist
+        if: ${{ inputs.rollback_image_tag == '' }}
         run: |
           rsync -az --checksum \
             -e "ssh -i ~/.ssh/deploy_key -p ${SSH_PORT} -o StrictHostKeyChecking=accept-new" \
