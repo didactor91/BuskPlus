@@ -11,6 +11,7 @@ import type { Sql } from 'postgres';
 import type { Logger } from 'pino';
 import { appErrorSchema } from '@buskplu/schema';
 
+import { registerCatalog } from '../catalog';
 import { registerAuth, type AuthRoutesOptions } from '../auth';
 import type { AppConfig } from './config';
 import { registerHealthRoutes } from './health';
@@ -26,7 +27,7 @@ declare module 'fastify' {
 export interface AppOptions {
   readonly logger?: Logger;
   readonly readiness?: ReadinessRegistry;
-  /** Postgres connection enabling the auth module (T-102); absent in lightweight apps/tests. */
+  /** Postgres connection enabling the auth (T-102) and catalog (T-103) modules; absent in lightweight apps/tests. */
   readonly sql?: Sql;
   /** Overrides for the auth module (rate limit budgets, session TTL, …). */
   readonly auth?: Partial<AuthRoutesOptions>;
@@ -74,10 +75,12 @@ export function buildApp(config: AppConfig, options: AppOptions = {}): FastifyIn
 
   registerHealthRoutes(app, { readiness });
 
-  // Auth module (T-102): only wired when a database connection is provided,
-  // so lightweight apps and the existing tests stay unchanged.
+  // Auth (T-102) and catalog (T-103) modules: only wired when a database
+  // connection is provided, so lightweight apps and the existing tests stay
+  // unchanged.
   if (options.sql !== undefined) {
     registerAuth(app, { ...options.auth, config, sql: options.sql });
+    registerCatalog(app, { sql: options.sql });
   }
 
   app.setErrorHandler((error, request, reply) => {
