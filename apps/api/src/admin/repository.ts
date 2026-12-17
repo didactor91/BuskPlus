@@ -484,9 +484,16 @@ export async function updateUser(
 }
 
 export async function deleteUser(sql: Db, id: string): Promise<void> {
-  const rows = await sql<{ id: string }[]>`DELETE FROM users WHERE id = ${id} RETURNING id`;
-  if (rows.length === 0) {
-    throw notFound('User not found');
+  try {
+    const rows = await sql<{ id: string }[]>`DELETE FROM users WHERE id = ${id} RETURNING id`;
+    if (rows.length === 0) {
+      throw notFound('User not found');
+    }
+  } catch (error) {
+    if (isForeignKeyViolation(error)) {
+      throw conflict('USER_IN_USE', 'The user is still referenced by trips, refuels or audit records');
+    }
+    throw error;
   }
 }
 

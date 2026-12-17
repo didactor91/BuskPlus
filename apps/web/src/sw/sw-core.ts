@@ -58,9 +58,15 @@ export function selectStrategy(input: StrategyInput): FetchStrategy {
 }
 
 export interface CacheLike {
-  match: (request: Request | string) => Promise<Response | undefined>;
+  match: (
+    request: Request | string,
+    options?: { readonly ignoreVary?: boolean },
+  ) => Promise<Response | undefined>;
   put: (request: Request, response: Response) => Promise<void>;
 }
+
+/** Module scripts are fetched with an `Origin` header, so cached responses carry `Vary: Origin`. */
+const IGNORE_VARY = { ignoreVary: true } as const;
 
 export interface CachesLike {
   open: (name: string) => Promise<CacheLike>;
@@ -96,7 +102,9 @@ export async function handleFetch(options: FetchHandlerOptions): Promise<Respons
   if (options.strategy === 'bypass') throw new Error('handleFetch called with strategy bypass');
 
   if (options.strategy === 'cache-first') {
-    const cached = await cache.match(options.request);
+    const cached =
+      (await cache.match(options.request, IGNORE_VARY)) ??
+      (await (await options.caches.open(PRECACHE_NAME)).match(options.request, IGNORE_VARY));
     if (cached) return cached;
     const fresh = await fetchImpl(options.request);
     await putIfOk(cache, options.request, fresh);
@@ -104,7 +112,7 @@ export async function handleFetch(options: FetchHandlerOptions): Promise<Respons
   }
 
   if (options.strategy === 'stale-while-revalidate') {
-    const cached = await cache.match(options.request);
+    const cached = await cache.match(options.request, IGNORE_VARY);
     if (cached) {
       void revalidate(options.request, cache, fetchImpl);
       return cached;
@@ -131,15 +139,15 @@ async function matchCachedFallback(
   options: FetchHandlerOptions,
   runtimeCache: CacheLike,
 ): Promise<Response | undefined> {
-  const runtimeHit = await runtimeCache.match(options.request);
+  const runtimeHit = await runtimeCache.match(options.request, IGNORE_VARY);
   if (runtimeHit) return runtimeHit;
   const precache = await options.caches.open(PRECACHE_NAME);
-  const precacheHit = await precache.match(options.request);
+  const precacheHit = await precache.match(options.request, IGNORE_VARY);
   if (precacheHit) return precacheHit;
   if (!options.navigationFallbackUrl) return undefined;
   return (
-    (await runtimeCache.match(options.navigationFallbackUrl)) ??
-    (await precache.match(options.navigationFallbackUrl))
+    (await runtimeCache.match(options.navigationFallbackUrl, IGNORE_VARY)) ??
+    (await precache.match(options.navigationFallbackUrl, IGNORE_VARY))
   );
 }
 

@@ -27,7 +27,7 @@ const assertShellWorks = async (page: Page): Promise<void> => {
 };
 
 test.describe('Offline (PWA)', () => {
-  test('bug: tras la primera carga en línea, el shell debería servirse offline', async ({
+  test('tras la primera carga en línea, el shell se sirve offline con sus assets', async ({
     page,
     context,
   }) => {

@@ -73,6 +73,26 @@ sw.addEventListener('install', (event) => {
           if (response.ok) await cache.put(url, response);
         }),
       );
+      // Hashed build assets (js/css chunks) from the Vite manifest: without
+      // them the shell loads offline but the app never boots on a first run.
+      try {
+        const manifestResponse = await fetch('./precache-assets.json');
+        if (manifestResponse.ok) {
+          const assets = (await manifestResponse.json()) as unknown;
+          if (Array.isArray(assets)) {
+            await Promise.allSettled(
+              assets
+                .filter((url): url is string => typeof url === 'string')
+                .map(async (url) => {
+                  const response = await fetch(url);
+                  if (response.ok) await cache.put(url, response);
+                }),
+            );
+          }
+        }
+      } catch {
+        // Manifest unavailable (older build): the shell cache still works.
+      }
     })(),
   );
 });
