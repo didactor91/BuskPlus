@@ -22,6 +22,8 @@ export interface AppConfig {
   readonly logLevel: LogLevel;
   readonly databaseUrl?: string;
   readonly appEncKeys: readonly EncKey[];
+  /** Blind index key for exact-match search over encrypted fields (TDD §9). */
+  readonly appBidxKey?: Uint8Array;
 }
 
 const PORT_SCHEMA = z
@@ -76,6 +78,24 @@ const ENC_KEYS_SCHEMA = z
     return keys;
   });
 
+const BIDX_KEY_SCHEMA = z
+  .string()
+  .transform((value, ctx): Uint8Array => {
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+      ctx.addIssue({ code: 'custom', message: 'APP_BIDX_KEY is not valid base64' });
+      return z.NEVER;
+    }
+    const key = Buffer.from(value, 'base64');
+    if (key.byteLength !== 32) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `APP_BIDX_KEY must decode to 32 bytes (HMAC-SHA256), got ${key.byteLength}`,
+      });
+      return z.NEVER;
+    }
+    return new Uint8Array(key);
+  });
+
 const envSchema = z.object({
   PORT: PORT_SCHEMA,
   HOST: z.string().min(1).default('0.0.0.0'),
@@ -86,6 +106,7 @@ const envSchema = z.object({
     .regex(/^postgres(ql)?:\/\//, 'must be a PostgreSQL connection URL')
     .optional(),
   APP_ENC_KEYS: ENC_KEYS_SCHEMA.default([]),
+  APP_BIDX_KEY: BIDX_KEY_SCHEMA.optional(),
 });
 
 export class ConfigError extends Error {
@@ -117,6 +138,7 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
     logLevel: data.LOG_LEVEL,
     databaseUrl: data.DATABASE_URL,
     appEncKeys: data.APP_ENC_KEYS,
+    appBidxKey: data.APP_BIDX_KEY,
   };
 }
 
