@@ -125,6 +125,19 @@ export function parseConfig(env: Record<string, string | undefined>): AppConfig 
     throw new ConfigError(`Invalid environment configuration:\n${formatIssues(result.error)}`);
   }
   const data = result.data;
+  if (data.NODE_ENV === 'production') {
+    const missing: string[] = [];
+    if (data.DATABASE_URL === undefined) missing.push('DATABASE_URL');
+    if (data.APP_ENC_KEYS.length === 0) missing.push('APP_ENC_KEYS');
+    if (data.APP_BIDX_KEY === undefined) missing.push('APP_BIDX_KEY');
+    if (missing.length > 0) {
+      throw new ConfigError(
+        `Invalid environment configuration:\n${missing
+          .map((name) => `- ${name}: required in production`)
+          .join('\n')}`,
+      );
+    }
+  }
   return {
     port: data.PORT,
     host: data.HOST,

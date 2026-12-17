@@ -121,8 +121,14 @@ describe('sw-core: selectStrategy (TDD §5.3)', () => {
 
   it('network-first with cache fallback for the rest', () => {
     expect(strategyFor('/manifest.webmanifest')).toBe('network-first');
-    expect(strategyFor('/api/v1/trips')).toBe('network-first');
     expect(strategyFor('/icons/icon-192.png')).toBe('network-first');
+  });
+
+  it('bypasses private API routes so they are never cached', () => {
+    expect(strategyFor('/api/v1/trips')).toBe('bypass');
+    expect(strategyFor('/api/v1/auth/login')).toBe('bypass');
+    expect(strategyFor('/api/v1/me')).toBe('bypass');
+    expect(strategyFor('/api/v1/sync')).toBe('bypass');
   });
 
   it('bypasses non-GET requests and cross-origin requests', () => {

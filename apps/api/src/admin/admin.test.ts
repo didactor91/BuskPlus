@@ -762,3 +762,28 @@ describe('admin text filter (q)', () => {
     expect(literal.items[0]).toMatchObject({ name: 'Escape % Client' });
   });
 });
+
+describe('PATCH unique conflicts (admin)', () => {
+  it('maps renaming a client to an existing name to 409 CLIENT_EXISTS', async () => {
+    const first = await createClient('Conflict A');
+    await createClient('Conflict B');
+
+    const response = await patch(`/api/v1/clients/${first}`, adminCookie, { name: 'Conflict B' });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ code: 'CLIENT_EXISTS' });
+  });
+
+  it('maps changing a truck plate to an existing plate to 409 TRUCK_EXISTS', async () => {
+    const one = await post('/api/v1/trucks', adminCookie, { plate: '7001-AAA' });
+    expect(one.statusCode).toBe(201);
+    const firstId = (one.json() as { id: string }).id;
+    const two = await post('/api/v1/trucks', adminCookie, { plate: '7002-BBB' });
+    expect(two.statusCode).toBe(201);
+
+    const response = await patch(`/api/v1/trucks/${firstId}`, adminCookie, { plate: '7002-BBB' });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ code: 'TRUCK_EXISTS' });
+  });
+});

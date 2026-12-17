@@ -6,6 +6,7 @@ import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 
 import { toProblemDocument } from '../core/problem';
+import { CSRF_COOKIE_NAME } from './cookies';
 import { CSRF_TOKEN_HEADER, csrfGuard } from './csrf';
 
 function makeApp() {
@@ -73,5 +74,28 @@ describe('CSRF guard (TDD §9)', () => {
 
       expect(response.statusCode).toBe(200);
     }
+  });
+  it('rejects a header that does not match the CSRF cookie', async () => {
+    const response = await makeApp().inject({
+      method: 'POST',
+      url: '/write',
+      headers: { [CSRF_TOKEN_HEADER]: 'token', cookie: `${CSRF_COOKIE_NAME}=other` },
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json().code).toBe('CSRF_FAILED');
+  });
+
+  it('accepts a header that matches the CSRF cookie among other cookies', async () => {
+    const response = await makeApp().inject({
+      method: 'POST',
+      url: '/write',
+      headers: {
+        [CSRF_TOKEN_HEADER]: 'token',
+        cookie: `buskplu_session=abc; ${CSRF_COOKIE_NAME}=token`,
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
   });
 });

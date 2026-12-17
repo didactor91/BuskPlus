@@ -7,8 +7,9 @@
  * - cache-first for hashed build assets (immutable, versioned by URL);
  * - stale-while-revalidate for `/api/v1/stores` and `/api/v1/facilities/*`
  *   (catalogue data: show instantly offline, refresh in the background);
- * - network-first with cache fallback for everything else, including
- *   navigations, which fall back to the cached `index.html` shell.
+ * - bypass for every other `/api/` route (private data is never cached);
+ * - network-first with cache fallback for the rest, including navigations,
+ *   which fall back to the cached `index.html` shell.
  *
  * Handlers take an injected `CachesLike` facade and optional `fetchImpl`
  * so tests can drive them with fake Request/Response objects.
@@ -52,6 +53,9 @@ export function selectStrategy(input: StrategyInput): FetchStrategy {
   if (API_SWP_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) {
     return 'stale-while-revalidate';
   }
+  // Private API (trips, refuels, auth, sync, admin): never cached — a shared
+  // device must not serve one user's authenticated response to another.
+  if (path === '/api' || path.startsWith('/api/')) return 'bypass';
   if (input.isNavigation) return 'network-first';
   if (path.startsWith('/assets/')) return 'cache-first';
   return 'network-first';
@@ -112,7 +116,7 @@ export async function handleFetch(options: FetchHandlerOptions): Promise<Respons
   }
 
   if (options.strategy === 'stale-while-revalidate') {
-    const cached = await cache.match(options.request, IGNORE_VARY);
+    const cached = await cache.match(options.request);
     if (cached) {
       void revalidate(options.request, cache, fetchImpl);
       return cached;
@@ -139,15 +143,15 @@ async function matchCachedFallback(
   options: FetchHandlerOptions,
   runtimeCache: CacheLike,
 ): Promise<Response | undefined> {
-  const runtimeHit = await runtimeCache.match(options.request, IGNORE_VARY);
+  const runtimeHit = await runtimeCache.match(options.request);
   if (runtimeHit) return runtimeHit;
   const precache = await options.caches.open(PRECACHE_NAME);
-  const precacheHit = await precache.match(options.request, IGNORE_VARY);
+  const precacheHit = await precache.match(options.request);
   if (precacheHit) return precacheHit;
   if (!options.navigationFallbackUrl) return undefined;
   return (
-    (await runtimeCache.match(options.navigationFallbackUrl, IGNORE_VARY)) ??
-    (await precache.match(options.navigationFallbackUrl, IGNORE_VARY))
+    (await runtimeCache.match(options.navigationFallbackUrl)) ??
+    (await precache.match(options.navigationFallbackUrl))
   );
 }
 

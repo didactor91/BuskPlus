@@ -6,12 +6,16 @@
  *   failure message for unknown emails, wrong passwords and inactive users
  *   (no user enumeration), with an argon2 verification burned in the unknown
  *   -email case so response timing does not leak account existence either.
- * - Failed attempts are rate limited per IP+email; all of `/auth/*` is rate
- *   limited per IP. Success resets the attempt counter.
+ * - Failed attempts are rate limited per IP+email and per email (across IPs);
+ *   attempts are reserved before argon2 so concurrency cannot bypass them;
+ *   all of `/auth/*` is rate limited per IP. Success resets the counters.
  * - Sessions are 32-byte random tokens; only their SHA-256 hash is stored.
- * - CSRF: custom header + origin check on mutating methods (see `csrf.ts`).
+ * - CSRF: custom header + origin check + double-submit cookie on mutating
+ *   methods (see `csrf.ts`); login sets the `__Host-buskplu_csrf` cookie.
  * - Relevant auth actions leave an `audit_log` row.
  */
+import { randomBytes } from 'node:crypto';
+
 import type { FastifyInstance } from 'fastify';
 import type { Sql } from 'postgres';
 import { z } from 'zod';
@@ -21,7 +25,13 @@ import { AppError } from '../core/errors';
 import { blindIndex, decryptField, normalizeEmail } from '../crypto';
 
 import { writeAudit } from './audit';
-import { clearSessionCookie, parseSessionCookie, serializeSessionCookie } from './cookies';
+import {
+  clearCsrfCookie,
+  clearSessionCookie,
+  parseSessionCookie,
+  serializeCsrfCookie,
+  serializeSessionCookie,
+} from './cookies';
 import { csrfGuard } from './csrf';
 import { authGuard, requireUser, unauthenticatedError } from './guards';
 import { verifyPassword } from './password';
@@ -32,6 +42,8 @@ import { toRole } from './user';
 const SESSION_TTL_MS_DEFAULT = 30 * 24 * 60 * 60 * 1000;
 const AUTH_IP_RATE_DEFAULT: RateLimiterOptions = { windowMs: 60_000, max: 30 };
 const LOGIN_ATTEMPTS_DEFAULT: RateLimiterOptions = { windowMs: 15 * 60_000, max: 5 };
+/** Per-email budget across IPs: brakes distributed password spraying. */
+const LOGIN_EMAIL_ATTEMPTS_DEFAULT: RateLimiterOptions = { windowMs: 15 * 60_000, max: 20 };
 
 const LOGIN_BODY_SCHEMA = z
   .object({
@@ -55,6 +67,8 @@ export interface AuthRoutesOptions {
   readonly authIpRate?: RateLimiterOptions;
   /** Per IP+email budget for failed login attempts. */
   readonly loginAttempts?: RateLimiterOptions;
+  /** Per-email budget across IPs for failed login attempts. */
+  readonly loginEmailAttempts?: RateLimiterOptions;
   readonly sessionTtlMs?: number;
 }
 
@@ -100,6 +114,9 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
   }
   const ipLimiter = createRateLimiter(options.authIpRate ?? AUTH_IP_RATE_DEFAULT);
   const attempts = createRateLimiter(options.loginAttempts ?? LOGIN_ATTEMPTS_DEFAULT);
+  const emailAttempts = createRateLimiter(
+    options.loginEmailAttempts ?? LOGIN_EMAIL_ATTEMPTS_DEFAULT,
+  );
 
   // CSRF applies to every mutating method of the app (TDD §9), including
   // routes registered by later tasks.
@@ -115,9 +132,16 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
 
     const email = normalizeEmail(parsed.data.email);
     const attemptKey = `${request.ip}:${email}`;
-    const attempt = attempts.peek(attemptKey);
+    // Reserve the attempt before any async work: concurrent requests cannot
+    // bypass the cap, and unknown emails consume the same budget.
+    const attempt = attempts.check(attemptKey);
     if (!attempt.allowed) {
       reply.header('Retry-After', String(attempt.retryAfterSeconds));
+      throw rateLimited();
+    }
+    const emailAttempt = emailAttempts.check(email);
+    if (!emailAttempt.allowed) {
+      reply.header('Retry-After', String(emailAttempt.retryAfterSeconds));
       throw rateLimited();
     }
 
@@ -135,7 +159,6 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
 
     const passwordOk = await verifyPassword(user.password_hash, parsed.data.password);
     if (!user.active || !passwordOk) {
-      attempts.check(attemptKey);
       await writeAudit(sql, {
         actorId: user.id,
         action: 'auth.login_failed',
@@ -147,15 +170,20 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
     }
 
     attempts.reset(attemptKey);
+    emailAttempts.reset(email);
 
     const token = generateSessionToken();
+    const csrfToken = randomBytes(32).toString('base64url');
     await createSession(sql, {
       userId: user.id,
       token,
       ttlMs,
       userAgent: request.headers['user-agent'] ?? null,
     });
-    reply.header('Set-Cookie', serializeSessionCookie(token, ttlSeconds));
+    reply.header('Set-Cookie', [
+      serializeSessionCookie(token, ttlSeconds),
+      serializeCsrfCookie(csrfToken),
+    ]);
     await writeAudit(sql, {
       actorId: user.id,
       action: 'auth.login',
@@ -181,7 +209,7 @@ export function registerAuth(app: FastifyInstance, options: AuthRoutesOptions): 
         });
       }
     }
-    reply.header('Set-Cookie', clearSessionCookie());
+    reply.header('Set-Cookie', [clearSessionCookie(), clearCsrfCookie()]);
     return reply.status(204).send();
   });
 
