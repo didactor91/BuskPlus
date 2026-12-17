@@ -3,7 +3,7 @@ name: check
 on:
   pull_request:
   push:
-    branches: ['**']
+    branches: [main]
 
 jobs:
   check:

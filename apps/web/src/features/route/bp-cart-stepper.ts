@@ -52,12 +52,6 @@ export class BpCartStepper extends BaseElement {
     return TAG;
   }
 
-  constructor() {
-    super();
-    const style = document.createElement('style');
-    style.textContent = STYLE;
-    this.append(style);
-  }
 
   protected override onAttribute(name: string, _oldValue: string | null, newValue: string | null): void {
     const parsed = newValue === null ? Number.NaN : Number.parseInt(newValue, 10);
@@ -67,6 +61,11 @@ export class BpCartStepper extends BaseElement {
   }
 
   override connectedCallback(): void {
+    if (!this.querySelector(':scope > style')) {
+      const style = document.createElement('style');
+      style.textContent = STYLE;
+      this.append(style);
+    }
     if (!this.#built) {
       this.#build();
       this.#built = true;
