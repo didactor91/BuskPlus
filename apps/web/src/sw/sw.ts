@@ -100,6 +100,7 @@ sw.addEventListener('fetch', (event) => {
       request,
       caches: workerCaches,
       strategy,
+      fallbackCacheName: PRECACHE_NAME,
       navigationFallbackUrl: './index.html',
     }).catch(() => offlineResponse()),
   );

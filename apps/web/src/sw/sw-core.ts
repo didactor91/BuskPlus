@@ -71,6 +71,8 @@ export interface FetchHandlerOptions {
   readonly caches: CachesLike;
   readonly strategy: FetchStrategy;
   readonly cacheName?: string;
+  /** Cache holding the precached shell used as the offline navigation fallback. */
+  readonly fallbackCacheName?: string;
   /** Cached document served when an offline navigation has no exact match. */
   readonly navigationFallbackUrl?: string;
   readonly fetchImpl?: typeof fetch;
@@ -120,9 +122,14 @@ export async function handleFetch(options: FetchHandlerOptions): Promise<Respons
     await putIfOk(cache, options.request, fresh);
     return fresh;
   } catch {
+    const fallbackName = options.fallbackCacheName ?? cacheName;
+    const fallbackCache =
+      fallbackName === cacheName ? cache : await options.caches.open(fallbackName);
     const cached =
       (await cache.match(options.request)) ??
-      (options.navigationFallbackUrl ? await cache.match(options.navigationFallbackUrl) : undefined);
+      (options.navigationFallbackUrl
+        ? await fallbackCache.match(options.navigationFallbackUrl)
+        : undefined);
     if (cached) return cached;
     return offlineResponse();
   }

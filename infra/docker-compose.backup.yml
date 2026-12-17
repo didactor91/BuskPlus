@@ -57,9 +57,11 @@ services:
       - path: .env
         required: false
     environment:
-      # Destino: el propio servicio db de esta pila (o DATABASE_URL en .env
-      # apuntando a otro servidor). El nombre de la base destino va como
-      # argumento; restore.sh exige FORCE=1 si parece producción.
+      # Destino: el propio servicio db de esta pila. El nombre de la base
+      # destino va como argumento posicional; DATABASE_URL se vacía para que
+      # restore.sh no lo confunda con el argumento (env_file lo carga de .env).
+      # restore.sh exige FORCE=1 si parece producción.
+      DATABASE_URL: ""
       PGHOST: db
       PGPORT: "5432"
       PGUSER: ${POSTGRES_USER:?define POSTGRES_USER in infra/.env}

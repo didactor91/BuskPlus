@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CACHE_PREFIX,
   CACHE_VERSION,
+  PRECACHE_NAME,
   RUNTIME_NAME,
   handleFetch,
   outdatedCacheNames,
@@ -198,6 +199,22 @@ describe('sw-core: network-first handler', () => {
       throw new Error('offline');
     }, `${ORIGIN}/index.html`);
     expect(await response.text()).toBe('<html>shell</html>');
+  });
+
+  it('serves the precached shell from the fallback cache for offline navigations', async () => {
+    const harness = makeCaches();
+    await harness.put(PRECACHE_NAME, `${ORIGIN}/index.html`, makeResponse('<html>precached</html>'));
+    const response = await handleFetch({
+      request: makeRequest('/plan'),
+      caches: harness.caches,
+      strategy: 'network-first',
+      fallbackCacheName: PRECACHE_NAME,
+      navigationFallbackUrl: `${ORIGIN}/index.html`,
+      fetchImpl: async () => {
+        throw new Error('offline');
+      },
+    });
+    expect(await response.text()).toBe('<html>precached</html>');
   });
 
   it('fails with an offline response when there is neither network nor cache', async () => {
