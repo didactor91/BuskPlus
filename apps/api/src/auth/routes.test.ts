@@ -94,11 +94,15 @@ describe('POST /auth/login (TDD §8)', () => {
     if (token === null) {
       throw new Error('login did not set a parseable session token');
     }
-    const rows = await h.sql<{ token_hash: Buffer; user_id: string; user_agent: string | null }[]>`SELECT token_hash, user_id, user_agent FROM sessions WHERE user_id = ${userId}`;
+    const rows = await h.sql<
+      { token_hash: Buffer; user_id: string; user_agent: string | null }[]
+    >`SELECT token_hash, user_id, user_agent FROM sessions WHERE user_id = ${userId}`;
     const session = first(rows);
     expect(session.user_id).toBe(userId);
     expect(session.user_agent).toBe('BuskPlu/1.0');
-    expect(session.token_hash.equals(createHash('sha256').update(token, 'utf8').digest())).toBe(true);
+    expect(session.token_hash.equals(createHash('sha256').update(token, 'utf8').digest())).toBe(
+      true,
+    );
   });
 
   it('rejects a wrong password with a generic failure and no session', async () => {
@@ -118,10 +122,14 @@ describe('POST /auth/login (TDD §8)', () => {
     });
     expect(response.body).not.toContain('bob');
 
-    const counts = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM sessions WHERE user_id = ${userId}`;
+    const counts = await h.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM sessions WHERE user_id = ${userId}`;
     expect(first(counts).n).toBe(0);
 
-    const audits = await h.sql<{ action: string }[]>`SELECT action FROM audit_log WHERE actor_id = ${userId}`;
+    const audits = await h.sql<
+      { action: string }[]
+    >`SELECT action FROM audit_log WHERE actor_id = ${userId}`;
     expect(audits.map((row) => row.action)).toContain('auth.login_failed');
   });
 
@@ -146,10 +154,16 @@ describe('POST /auth/login (TDD §8)', () => {
     });
     const app = makeAuthApp(h);
 
-    const response = await callLogin(app, { email: 'inactive@example.com', password: 'right-pass' });
+    const response = await callLogin(app, {
+      email: 'inactive@example.com',
+      password: 'right-pass',
+    });
 
     expect(response.statusCode).toBe(401);
-    expect(response.json()).toMatchObject({ code: 'INVALID_CREDENTIALS', detail: 'Invalid credentials' });
+    expect(response.json()).toMatchObject({
+      code: 'INVALID_CREDENTIALS',
+      detail: 'Invalid credentials',
+    });
   });
 
   it('rejects a malformed body with a validation problem', async () => {
@@ -174,7 +188,10 @@ describe('POST /auth/login (TDD §8)', () => {
     const app = makeAuthApp(h);
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      const failed = await callLogin(app, { email: 'limited@example.com', password: `wrong-${attempt}` });
+      const failed = await callLogin(app, {
+        email: 'limited@example.com',
+        password: `wrong-${attempt}`,
+      });
       expect(failed.statusCode).toBe(401);
     }
 
@@ -190,14 +207,19 @@ describe('POST /auth/login (TDD §8)', () => {
       remoteAddress: '203.0.113.77',
     });
     expect(otherIp.statusCode).toBe(200);
-    const sessions = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM sessions WHERE user_id = ${userId}`;
+    const sessions = await h.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM sessions WHERE user_id = ${userId}`;
     expect(first(sessions).n).toBe(1);
   });
 });
 
 describe('POST /auth/logout (TDD §8)', () => {
   it('invalidates the session, clears the cookie and audits the action', async () => {
-    const userId = await seedUser(h.sql, h.config, { email: 'carol@example.com', password: 'pw-carol' });
+    const userId = await seedUser(h.sql, h.config, {
+      email: 'carol@example.com',
+      password: 'pw-carol',
+    });
     const app = makeAuthApp(h);
     const login = await callLogin(app, { email: 'carol@example.com', password: 'pw-carol' });
     const cookie = sessionCookieHeader(login);
@@ -213,13 +235,17 @@ describe('POST /auth/logout (TDD §8)', () => {
     expect(cleared).toContain(`${SESSION_COOKIE_NAME}=;`);
     expect(cleared).toContain('Max-Age=0');
 
-    const counts = await h.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM sessions WHERE user_id = ${userId}`;
+    const counts = await h.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM sessions WHERE user_id = ${userId}`;
     expect(first(counts).n).toBe(0);
 
     const me = await app.inject({ method: 'GET', url: '/api/v1/me', headers: { cookie } });
     expect(me.statusCode).toBe(401);
 
-    const audits = await h.sql<{ action: string }[]>`SELECT action FROM audit_log WHERE actor_id = ${userId} ORDER BY id`;
+    const audits = await h.sql<
+      { action: string }[]
+    >`SELECT action FROM audit_log WHERE actor_id = ${userId} ORDER BY id`;
     expect(audits.map((row) => row.action)).toEqual(['auth.login', 'auth.logout']);
   });
 
@@ -287,7 +313,10 @@ describe('GET /me (TDD §8)', () => {
   });
 
   it('rejects an expired session', async () => {
-    const userId = await seedUser(h.sql, h.config, { email: 'expired@example.com', password: 'pw' });
+    const userId = await seedUser(h.sql, h.config, {
+      email: 'expired@example.com',
+      password: 'pw',
+    });
     const token = generateSessionToken();
     await h.sql`INSERT INTO sessions (token_hash, user_id, expires_at, user_agent)
       VALUES (${hashSessionToken(token)}, ${userId}, now() - interval '1 minute', 'test')`;
@@ -310,7 +339,9 @@ describe('security invariants (TDD §9)', () => {
       password: 'plaintext-visible-password',
     });
 
-    const rows = await h.sql<{ password_hash: string }[]>`SELECT password_hash FROM users WHERE id = ${userId}`;
+    const rows = await h.sql<
+      { password_hash: string }[]
+    >`SELECT password_hash FROM users WHERE id = ${userId}`;
     const storedHash = first(rows).password_hash;
 
     expect(storedHash.startsWith('$argon2id$')).toBe(true);
@@ -332,7 +363,11 @@ describe('security invariants (TDD §9)', () => {
     const crossOrigin = await app.inject({
       method: 'POST',
       url: '/api/v1/auth/login',
-      headers: { 'content-type': 'application/json', 'x-csrf-token': 't', origin: 'https://evil.example' },
+      headers: {
+        'content-type': 'application/json',
+        'x-csrf-token': 't',
+        origin: 'https://evil.example',
+      },
       payload: { email: 'a@b.co', password: 'x' },
     });
     expect(crossOrigin.statusCode).toBe(403);
@@ -357,13 +392,24 @@ describe('security invariants (TDD §9)', () => {
   });
 
   it('audits a login, never storing the raw session token', async () => {
-    const userId = await seedUser(h.sql, h.config, { email: 'audit@example.com', password: 'pw-audit' });
+    const userId = await seedUser(h.sql, h.config, {
+      email: 'audit@example.com',
+      password: 'pw-audit',
+    });
     const app = makeAuthApp(h);
 
     const login = await callLogin(app, { email: 'audit@example.com', password: 'pw-audit' });
     expect(login.statusCode).toBe(200);
 
-    const audits = await h.sql<{ action: string; entity: string; entity_id: string | null; actor_id: string | null; diff: unknown }[]>`SELECT action, entity, entity_id, actor_id, diff FROM audit_log WHERE actor_id = ${userId} ORDER BY id`;
+    const audits = await h.sql<
+      {
+        action: string;
+        entity: string;
+        entity_id: string | null;
+        actor_id: string | null;
+        diff: unknown;
+      }[]
+    >`SELECT action, entity, entity_id, actor_id, diff FROM audit_log WHERE actor_id = ${userId} ORDER BY id`;
     expect(audits).toHaveLength(1);
     expect(first(audits)).toMatchObject({
       action: 'auth.login',
@@ -383,10 +429,14 @@ describe('security invariants (TDD §9)', () => {
 describe('driver context and trucks (TDD §8)', () => {
   it('exposes defaults, client membership and active trucks', async () => {
     const truck = first(
-      await h.sql<{ id: string }[]>`INSERT INTO trucks (plate, alias) VALUES ('1234ABC', 'Volvo') RETURNING id`,
+      await h.sql<
+        { id: string }[]
+      >`INSERT INTO trucks (plate, alias) VALUES ('1234ABC', 'Volvo') RETURNING id`,
     );
     const client = first(
-      await h.sql<{ id: string }[]>`INSERT INTO clients (name) VALUES ('ContextClient') RETURNING id`,
+      await h.sql<
+        { id: string }[]
+      >`INSERT INTO clients (name) VALUES ('ContextClient') RETURNING id`,
     );
     const userId = await seedUser(h.sql, h.config, {
       email: 'dora@example.com',
@@ -411,7 +461,9 @@ describe('driver context and trucks (TDD §8)', () => {
       defaultTruckId: truck.id,
       defaultClientId: client.id,
     });
-    expect(me.json().clients).toEqual(expect.arrayContaining([{ id: client.id, name: 'ContextClient' }]));
+    expect(me.json().clients).toEqual(
+      expect.arrayContaining([{ id: client.id, name: 'ContextClient' }]),
+    );
 
     const trucks = await app.inject({
       method: 'GET',
@@ -429,10 +481,14 @@ describe('driver context and trucks (TDD §8)', () => {
 
   it('labels an aliased-empty and an alias-less truck with the bare plate', async () => {
     const bare = first(
-      await h.sql<{ id: string }[]>`INSERT INTO trucks (plate, alias) VALUES ('7777BRE', NULL) RETURNING id`,
+      await h.sql<
+        { id: string }[]
+      >`INSERT INTO trucks (plate, alias) VALUES ('7777BRE', NULL) RETURNING id`,
     );
     const empty = first(
-      await h.sql<{ id: string }[]>`INSERT INTO trucks (plate, alias) VALUES ('8888BRE', '') RETURNING id`,
+      await h.sql<
+        { id: string }[]
+      >`INSERT INTO trucks (plate, alias) VALUES ('8888BRE', '') RETURNING id`,
     );
     const app = makeAuthApp(h);
     const login = await callLogin(app, { email: 'dora@example.com', password: 'pw-dora' });
@@ -476,7 +532,9 @@ describe('login without a user-agent (audit + session store the null)', () => {
     expect(response.statusCode).toBe(200);
 
     const session = first(
-      await h.sql<{ user_agent: string | null }[]>`SELECT user_agent FROM sessions WHERE user_id = ${userId}`,
+      await h.sql<
+        { user_agent: string | null }[]
+      >`SELECT user_agent FROM sessions WHERE user_id = ${userId}`,
     );
     expect(session.user_agent).toBeNull();
 
