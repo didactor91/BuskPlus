@@ -7,11 +7,16 @@
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { stopAuthHarness } from '../auth/testing';
 import { startTestDatabase, stopTestDatabase, type TestDatabase } from './testdb';
 
 describe('test database teardown', () => {
   it('ignores a database that never started', async () => {
     await expect(stopTestDatabase(undefined)).resolves.toBeUndefined();
+  });
+
+  it('ignores an auth harness that never started', async () => {
+    await expect(stopAuthHarness(undefined)).resolves.toBeUndefined();
   });
 });
 

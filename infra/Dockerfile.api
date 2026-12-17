@@ -1,0 +1,70 @@
+# syntax=docker/dockerfile:1
+#
+# BuskPlu API image (T-030 · TDD §11): multi-stage build of the npm-workspace
+# monorepo. Build from the REPOSITORY ROOT (never from infra/):
+#   docker build -f infra/Dockerfile.api -t "$BUSKPLU_API_IMAGE" .
+#
+# Runtime layout:
+#   /app/node_modules          production dependencies (hoisted, no build tooling)
+#   /app/apps/api/dist/        bundled server (tsup: src/index.ts)
+#   /app/apps/api/dist-cli/    bundled migration+seed CLI (tsup: migrate-cli.ts)
+#   /app/apps/api/migrations/  numbered SQL migrations (TDD §6)
+#   /app/apps/api/seeds/       reference seeds (real store catalog, S4)
+
+# ---- build: full workspace, sources bundled with tsup ------------------------
+FROM node:22-slim AS build
+WORKDIR /repo
+
+# Manifests first: the dependency layer stays cached while sources change.
+COPY package.json package-lock.json ./
+COPY packages/schema/package.json packages/schema/
+COPY packages/domain/package.json packages/domain/
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+RUN npm ci
+
+COPY packages ./packages
+COPY apps/api ./apps/api
+COPY apps/web ./apps/web
+# Workspace-local node_modules copied with the sources must never shadow the
+# hoisted ones installed by `npm ci`.
+RUN rm -rf packages/*/node_modules apps/*/node_modules
+
+RUN npm run build --workspace @buskplu/web
+RUN npm run build --workspace @buskplu/api
+
+# Migration/seed CLI (infra/api/): copied into the source tree only inside
+# this image build; the repository is never modified. migrate()/seed()
+# resolve their default dirs from import.meta.url, which is wrong once
+# bundled, so the container passes both dirs explicitly (see the `migrate`
+# service in infra/docker-compose.yml).
+COPY infra/api/migrate-cli.ts apps/api/src/migrate-cli.ts
+COPY infra/api/tsup.cli.config.ts apps/api/tsup.cli.config.ts
+RUN cd apps/api && npx tsup --config tsup.cli.config.ts
+
+# ---- prod-deps: production-only node_modules --------------------------------
+FROM node:22-slim AS prod-deps
+WORKDIR /repo
+COPY package.json package-lock.json ./
+COPY packages/schema/package.json packages/schema/
+COPY packages/domain/package.json packages/domain/
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+RUN npm ci --omit=dev
+
+# ---- runtime: node 22 slim, non-root ----------------------------------------
+FROM node:22-slim AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=prod-deps /repo/node_modules ./node_modules
+COPY --from=build /repo/apps/api/dist ./apps/api/dist
+COPY --from=build /repo/apps/api/dist-cli ./apps/api/dist-cli
+COPY --from=build /repo/apps/api/migrations ./apps/api/migrations
+COPY --from=build /repo/apps/api/seeds ./apps/api/seeds
+
+# Non-root (AGENTS.md security rules): files stay root-owned and read-only
+# for the process; no runtime writes to the application tree.
+USER node
+WORKDIR /app/apps/api
+EXPOSE 3000
+CMD ["node", "dist/index.js"]

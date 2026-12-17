@@ -1,0 +1,57 @@
+# BuskPlu · ejemplo de SEGUNDO sitio: subdominio admin (T-031 · S3).
+#
+# Demuestra cómo el MISMO Caddy (modo A) sirve varios dominios/subdominios:
+# el Caddyfile global importa /etc/caddy/sites/*.caddy y cada fichero es un
+# sitio autónomo. Añadir un sitio = añadir un fichero aquí + su variable en
+# infra/.env + recargar (procedimiento completo: docs/RUNBOOK.md §10.1).
+#
+# Instalación (opcional) en el servidor:
+#   cp caddy/sites/buskplu-admin.caddy.example caddy/sites/buskplu-admin.caddy
+#   # y en infra/.env:
+#   #   BUSKPLU_ADMIN_DOMAIN=admin.<tu-dominio>
+#
+# El dominio NUNCA se hardcodea: {$VAR} se resuelve con el entorno del
+# contenedor. Este subdominio sirve la misma PWA (web-dist) y la misma API;
+# si el panel de administración se separa en otra app más adelante, solo se
+# cambia root/handle en este bloque, sin tocar los demás sitios.
+
+{$BUSKPLU_ADMIN_DOMAIN} {
+	# TLS automático (ACME, HTTP-01/TLS-ALPN) y solo TLS 1.3 (TDD §9).
+	# Caddy redirige automáticamente HTTP→HTTPS para este dominio.
+	tls {
+		protocols tls1.3
+	}
+
+	root * /srv/web
+	encode zstd gzip
+
+	handle /robots.txt {
+		respond `User-agent: *
+Disallow: /`
+	}
+
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+
+	# Opcional: capa extra para un subdominio interno (hash bcrypt generado
+	# con `caddy hash-password`; el valor real nunca va al repo).
+	# basic_auth {
+	# 	admin CHANGE-ME-bcrypt-hash
+	# }
+
+	header {
+		# Cabeceras de seguridad (TDD §9), idénticas al sitio principal.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+		-Server
+	}
+}

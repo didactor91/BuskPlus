@@ -1,0 +1,50 @@
+# BuskPlu · sitio de la PWA (T-030 · RFC §5.1, TDD §9).
+#
+# En el servidor: cp caddy/sites/buskplu.caddy.example caddy/sites/buskplu.caddy
+# y definir BUSKPLU_DOMAIN en infra/.env. El dominio NUNCA se hardcodea:
+# {$VAR} se resuelve con el entorno del contenedor al cargar el Caddyfile,
+# así el mismo fichero sirve para cualquier dominio/subdominio (S3).
+
+{$BUSKPLU_DOMAIN} {
+	# TLS automático (ACME, HTTP-01/TLS-ALPN) y solo TLS 1.3 (TDD §9).
+	# Caddy redirige automáticamente HTTP→HTTPS para este dominio.
+	tls {
+		protocols tls1.3
+	}
+
+	root * /srv/web
+	encode zstd gzip
+
+	# robots.txt: herramienta privada para el equipo de reparto, no indexar.
+	# No se sirve documentación: solo llega al servidor apps/web/dist
+	# (web-dist) y infra/caddy/; docs/, odd/ y legacy/ nunca se copian.
+	handle /robots.txt {
+		respond `User-agent: *
+Disallow: /`
+	}
+
+	# API: passthrough conservando /api/v1 (TDD §8). /healthz y /readyz
+	# pertenecen a la raíz del proceso y NO se exponen por Caddy: solo son
+	# alcanzables dentro de la red docker o desde el host (127.0.0.1).
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	# PWA estática con fallback a index.html (rutas SPA/service worker).
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		# Cabeceras de seguridad (TDD §9). CSP sin unsafe-inline: los bundles
+		# son ficheros externos y los componentes deben usar constructable
+		# stylesheets (adoptedStyleSheets); nunca atributos style ni <style>.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+		-Server
+	}
+}

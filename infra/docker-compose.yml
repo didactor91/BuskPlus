@@ -1,0 +1,130 @@
+# infra/docker-compose.yml — T-030 · despliegue BuskPlu (TDD §11, RFC §5.1).
+#
+# Dos modos, elegidos con variables de infra/.env (nunca puertos en silencio):
+#
+#   Modo A · standalone: nuestro Caddy posee 80/443.
+#     COMPOSE_PROFILES=standalone en infra/.env (o --profile standalone).
+#
+#   Modo B · alongside: otro proxy inverso ya posee 80/443 (p. ej. el Caddy
+#     de otro proyecto del mismo servidor). Nuestro Caddy NO arranca (solo
+#     existe bajo el perfil «standalone») y la API queda publicada solo en
+#     127.0.0.1:API_LOCAL_PORT, opcionalmente unida a la red del proxy
+#     existente con -f docker-compose.alongside.yml + PROXY_NETWORK.
+#
+# Si otro proyecto ya usa 80/443 y se fuerza el modo A, `docker compose up`
+# falla ruidosamente con «port is already allocated»: ese fallo es el
+# buscado (docs/RUNBOOK.md §4), nunca un conflicto silencioso.
+#
+# Secretos: este fichero no contiene ninguno. Todo viene de infra/.env
+# (fuera del repo; copiar desde infra/env.example y rellenar).
+
+name: buskplu
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    logging: *logging
+    networks: [backend]
+
+  migrate:
+    image: ${BUSKPLU_API_IMAGE:?define BUSKPLU_API_IMAGE in infra/.env}
+    restart: "no"
+    # CLI empaquetado por infra/Dockerfile.api: ejecuta migrate() y, si
+    # RUN_SEEDS=1, las semillas idempotentes. Los directorios se pasan
+    # explícitos porque migrate()/seed() resuelven sus rutas por defecto
+    # desde import.meta.url y tras el bundling no coinciden en el contenedor.
+    command: ["node", "dist-cli/migrate-cli.js"]
+    working_dir: /app/apps/api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_MIGRATIONS_DIR: /app/apps/api/migrations
+      APP_SEEDS_DIR: /app/apps/api/seeds
+      RUN_SEEDS: ${RUN_SEEDS:-1}
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+    networks: [backend]
+
+  api:
+    image: ${BUSKPLU_API_IMAGE:?define BUSKPLU_API_IMAGE in infra/.env}
+    restart: unless-stopped
+    command: ["node", "dist/index.js"]
+    working_dir: /app/apps/api
+    env_file:
+      - path: .env
+        required: false
+    depends_on:
+      db:
+        condition: service_healthy
+      # TDD §11: las migraciones SIEMPRE antes de la nueva versión. `up -d`
+      # recrea `migrate` primero; la API no arranca si falla.
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      # Solo loopback: en modo B el proxy del otro proyecto alcanza aquí la
+      # API; en modo A Caddy la alcanza por la red docker (api:3000).
+      - "127.0.0.1:${API_LOCAL_PORT:-8080}:3000"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          node -e "fetch('http://127.0.0.1:'+(process.env.PORT||'3000')+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging: *logging
+    networks: [backend]
+
+  caddy:
+    profiles: ["standalone"]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "${HTTP_BIND:-80}:80"
+      - "${HTTPS_BIND:-443}:443"
+      - "${HTTPS_BIND:-443}:443/udp" # HTTP/3
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      # Estáticos de la PWA (apps/web/dist). Servidor: CI los sincroniza a
+      # infra/web-dist. Local: WEB_DIST_PATH=../apps/web/dist (docs/RUNBOOK.md §1).
+      - ${WEB_DIST_PATH:-./web-dist}:/srv/web:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging: *logging
+    networks: [backend]
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  backend:
